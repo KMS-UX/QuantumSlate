@@ -306,3 +306,93 @@ which is a different reason and a different timing path from 18a.*
 | 18.14 | Weather, news, flights with **no** cache | A failure state with a retry, not a blank panel | |
 | 18.15 | Leave airplane mode | Everything recovers without a restart | |
 | 18.16 | Settings → Cosmic insight → **No AI**, then leave airplane mode | Still offline-badged; no model is contacted even though a key and a network exist | |
+
+---
+
+## Step 19 — The December polish pass (2026-12-06)
+
+*Everything below was written and verified on the JVM in one sitting and has never been on a
+tablet. Together with steps 17 and 18 this is the single device pass they are all waiting on:
+do 17, 18 and 19 in one go, because they overlap and a failure in one will look like a failure
+in another.*
+
+**Already automated, so do not re-check by hand:** the ticker arithmetic (`TickerTest`, 5
+tests), the no-blink animation key (3 tests in `WidgetPresenterTest`), the policy
+correspondence (`OfflineGuaranteeTest`). Compose skippability is measured, not eyeballed:
+
+```bash
+./gradlew assembleDebug -PcomposeMetrics=true     # app/build/compose-reports
+```
+
+### 19a — Nothing ticks while nobody is looking
+
+*Six loops used to run on a stopped dashboard, two of them fetching from repositories. The
+point of these rows is that they stopped **and that they start again** - a ticker that pauses
+and never resumes looks identical to a working one until you come back to it.*
+
+| # | Action | Expected | Result |
+|---|---|---|---|
+| 19.1 | Dashboard open, watch the clock for a minute | The minute changes when the minute changes, not up to a second late |  |
+| 19.2 | Press home, wait 5 minutes, return | Clock is correct immediately, not 5 minutes behind |  |
+| 19.3 | Press home, wait 5 minutes, return to Quantum Daily → Front Page | Morning Edition is there; it should not re-fetch visibly or flash |  |
+| 19.4 | Let the screen saver take over, watch its clock | **Still ticking.** The dream is its own lifecycle owner; if this froze, the pausing was applied too broadly |  |
+| 19.5 | Leave the dream, return to the dashboard | Everything resumes; nothing stuck at the time it stopped |  |
+| 19.6 | Battery and next-alarm lines after returning from 5 minutes away | Current, not stale |  |
+| 19.7 | Mascot with animations on, press home and return | Dancing/posing resumes; it was paused, not broken |  |
+| 19.8 | Overnight if you can: note battery at bedtime and at breakfast | Lower drain than before this pass. This is the whole point and the only honest way to see it |  |
+
+### 19b — The fade between widget states
+
+*A fade on a real state change, and no fade when data merely arrives. The second half is the
+one that matters on a dashboard you look at for hours.*
+
+| # | Action | Expected | Result |
+|---|---|---|---|
+| 19.9 | Cold start with a warm cache, watch a weather panel through a refresh | Values update in place. **No fade, no flash** |  |
+| 19.10 | Turn off wifi with no cache, watch a panel go to its failure state | A gentle crossfade, about a fifth of a second |  |
+| 19.11 | Restore wifi and let it load | Fades back to content; the panel does not jump in size as it fades |  |
+| 19.12 | Revoke calendar permission, open Quantum Daily → Front Page | Fades to the permission prompt, not to "no events" |  |
+| 19.13 | Watch a panel that is stale (cached data, failed refresh) | Shows values with "Showing last known values" and does **not** fade on each retry |  |
+| 19.14 | All of 19.9-19.13 again in QuantumEffect and Cosmic | Identical behaviour, each in its own palette - it is one piece of code |  |
+
+### 19c — TalkBack
+
+*18 clickable things had no role at all, so nothing announced itself as anything.*
+
+| # | Action | Expected | Result |
+|---|---|---|---|
+| 19.15 | TalkBack on, swipe through Quantum Daily → Front Page | Headlines announce as buttons, with "double tap to read this article" |  |
+| 19.16 | Reach the page dots at the bottom | Announced as **tabs**, with "Page 2 of 3: Weather & Almanac" |  |
+| 19.17 | Reach the mode dots | Announced as tabs, naming the mode |  |
+| 19.18 | Reach the now-playing row | Announces as a button, "open the app that is playing" |  |
+| 19.19 | Settings → any switch row | Announced as a **switch**, with its on/off state - not as a button |  |
+| 19.20 | Settings → a value row that opens a dialog | Announced as a button |  |
+| 19.21 | Photo frame page | The photo is announced, not skipped silently |  |
+| 19.22 | The mascot | Announced **once**, with its mood - not twice |  |
+
+### 19d — Nothing fell off in the refactors
+
+*Three deletions and a four-way file split. These rows exist because a successful compile says
+nothing about whether a card still appears.*
+
+| # | Action | Expected | Result |
+|---|---|---|---|
+| 19.23 | Settings, scroll the whole screen top to bottom | Every card is present: all eight sources, then appearance, display, updates, about |  |
+| 19.24 | Settings → tap a row in the status summary | Scrolls to that source's card, as before |  |
+| 19.25 | Settings → set and clear a key | Reports "set" without ever showing the value |  |
+| 19.26 | Every row in Settings | Still comfortably tappable - they are all 48dp, but confirm by thumb |  |
+| 19.27 | All three modes, every page | No panel missing and no duplicate. 1,203 lines of superseded widgets were deleted; this is the row that would catch one of them having still been in use |  |
+| 19.28 | Quantum Daily → Weather & Almanac → sunrise and sunset | Present and correct - they reach the newspaper through the lens |  |
+| 19.29 | Appearance card | Offers the three modes and **no** light/dark switch. The dark-mode preference was dead plumbing and is gone |  |
+
+### 19e — The home screen widget
+
+*The only thing in this pass with a user-visible change by design.*
+
+| # | Action | Expected | Result |
+|---|---|---|---|
+| 19.30 | Long-press home → widget picker → find QuantumSlate | Now shows a description: "Displays current time and weather conditions" |  |
+| 19.31 | Place the widget, before its first update | Blank fields, **not** "12:00" and "Mon, Jan 1" - those were shipped placeholders and are now tools-only |  |
+| 19.32 | Wait for the first update | Real time, date and temperature |  |
+| 19.33 | Tap the refresh button with a thumb | Hits first time. It grew from 24dp to 40dp; the icon should look unchanged |  |
+| 19.34 | TalkBack on the widget | Refresh announces "Refresh widget data"; the weather icon announces its conditions |  |

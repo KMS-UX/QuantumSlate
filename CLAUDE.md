@@ -94,7 +94,16 @@ log line, never a test fixture, never a commit. `local.properties` and
 - **Room migrations are destructive on purpose** — every table is an API cache.
 - `data/astro` is pure: no I/O, no Android types. Keep it that way; that is why it is
   cheap to test.
-- Retired code stays only while it compiles for free. When it costs a fix, delete it.
+- Retired code stays only while it compiles for free. When it costs a fix, delete it. Check for
+  call sites across **all** of `app/src` and for `@Preview` before calling anything dead, and
+  watch for a name declared twice in one package — two of those hid a dead widget generation
+  until 2026-12-06.
+- **Nothing ticks while nothing is on screen.** A stopped Activity keeps its composition, so a
+  `LaunchedEffect` with a `delay` runs on a docked tablet nobody is looking at. Display tickers
+  use `rememberNow`; a loop that reaches a repository wraps `repeatOnLifecycle` itself.
+- A widget's non-content states, and the motion between them, belong to `WidgetFrame`. It
+  animates on a change of *state*, never on new data — `WidgetPresentation.stateKey`, and three
+  tests that say so.
 
 ## Commands
 
@@ -102,8 +111,13 @@ log line, never a test fixture, never a commit. `local.properties` and
 ./gradlew assembleDebug                   # APK -> app/build/outputs/apk/debug/
 ./gradlew testDebugUnitTest lintDebug     # everything checkable without a device
 ./gradlew connectedDebugAndroidTest       # needs a device or emulator
+./gradlew assembleDebug -PcomposeMetrics=true   # -> app/build/compose-reports
 powershell -NoProfile -File tools/gen-codemap.ps1
 ```
+
+`-PcomposeMetrics=true` writes which composables are skippable and why each class is stable.
+Use it instead of reasoning about recomposition: on 2026-12-06 the claim "29 fields is the
+problem" was wrong and the report said what the problem actually was.
 
 A Gradle build here takes minutes — run it in the background rather than blocking.
 

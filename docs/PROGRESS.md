@@ -6,9 +6,9 @@
 > works now, [ARCHITECTURE.md](ARCHITECTURE.md); for where code lives,
 > [CODEMAP.md](CODEMAP.md).
 
-## Current Status: 🟡 PHASES J4 AND O DONE — awaiting one device pass for both
+## Current Status: 🟡 POLISH PASS DONE — awaiting one device pass for all of it
 
-**Last verified:** 2026-12-06 — 227/227 unit, lint 0 errors, `assembleDebug` ✅,
+**Last verified:** 2026-12-06 — 235/235 unit, lint 0 errors, 0 Kotlin warnings, `assembleDebug` ✅,
 `assembleDebugAndroidTest` compiles. Two things need a device, and they are the same sitting:
 the lens refactor has not been seen on a tablet (the non-content widget states changed
 appearance by design — `../TESTING.md` step 17), and `OfflineDashboardTest` has never been
@@ -21,6 +21,212 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 picture tier has not been tried from the tablet yet.
 
 Plan of record for this work: [MERGE_PLAN.md](archive/MERGE_PLAN.md), phases I–O.
+
+---
+
+## The December polish pass (2026-12-06)
+
+Six pieces, in the order they were done, each its own commit. The theme that emerged partway
+through was not the one planned: almost everything worth fixing was something that had been
+*measured wrong or not measured at all*, rather than something badly designed.
+
+### What J4 left behind
+
+`ui/components` still held the pre-lens generation of widgets. `EnhancedWidgets.kt` and
+`Phase2Widgets.kt` — 1,203 lines — had zero references outside their own files across all of
+`app/src`, with no `@Preview` in either. J4 put the dashboards on the lens and left the old
+widgets compiling quietly beside the new ones.
+
+Two names were declared **twice in the same package**, which is what made this hard to see:
+`StaleDataIndicator` in both EnhancedWidgets and ErrorWidgets, and `MascotWidget` in both
+Phase2Widgets and MascotWidget.kt. Both pairs compiled only because the signatures differed —
+`MascotWidget` by `size: Float` against `size: Int`, the kind of overload pair that silently
+resolves to the wrong one the first time someone omits the argument.
+
+The rule that fired was CLAUDE.md's own: retired code stays only while it compiles for free,
+and the single Kotlin warning in the build was an unused parameter inside a dead widget. That
+dead signature also took a `SpotifyTrackEntity` straight into a composable — a `data/` type in
+a UI parameter list, which is the boundary the lens exists to hold.
+
+`StaleDataIndicator(lastUpdated, cacheLevel)` was the one live declaration and moved to
+ErrorWidgets.kt beside the other overload. Keeping both in one file is deliberate: it puts the
+duplication somewhere it cannot be missed. They differ in appearance as well as signature, so
+converging them changes what two widgets look like.
+
+### 50 dead resources, and two that were not dead
+
+Lint reported 52 unused. Each was checked for `R.<type>.<name>` in Kotlin and
+`@<type>/<name>` in `res/` and the manifest before anything was deleted, because lint is wrong
+about resources reached dynamically or from XML metadata.
+
+Fifty were genuinely unreferenced: 40 strings, 7 drawables, 3 font-family wrappers (the family
+XMLs only — `Typography.kt` references the `.ttf` files directly and all eleven survive). The
+strings included `minimalist_mode`, `data_dense_mode` and `retro_mode` from the mode deletion,
+and a set of `cache_*` and `error_*` labels from before wording moved into `ModeVocabulary` —
+which is where a mode's words live here, so `strings.xml` is vestigial by design rather than
+under-used.
+
+Two were never connected rather than dead, and that was the more interesting half.
+`widget_description_time_weather` existed because someone meant the home-screen widget to
+describe itself in the picker, and the `appwidget-provider` had no `android:description` at
+all. `widget_refresh` existed because someone meant the refresh button to have a real label,
+and the layout hardcoded `"Refresh"`. Both are now wired up.
+
+Three placeholder values in that layout moved from `android:text` to `tools:text`. They are
+overwritten on every widget update, so as `android:text` they were shipped strings a screen
+reader would announce before the first bind — a widget reading "12:00, Mon, Jan 1" whatever the
+time. And the refresh button grew from 24dp to 40dp with 8dp of padding, so the icon looks
+identical and the touch target stops being a third of the recommended minimum.
+
+**Lint: 113 warnings → 25.**
+
+### Nothing ticks while nobody is looking
+
+A dashboard is left running rather than opened and closed, so "while composed" and "while on
+screen" are not the same thing here: an Activity that is stopped keeps its composition, and on
+a permanently docked tablet stopped is the normal state. Six loops were running in it.
+
+Two cost money. `rememberEdition` asked `EditionRepository` for the Morning Edition every five
+minutes and `QeGalacticWire` asked for the galaxy edition every thirty, each from inside a
+`LaunchedEffect`, and behind those sit the insight and illustration chains — a local model, or
+Gemini. Both now pause below `STARTED`. The re-fetch on resume is not an extra call: `force` is
+false by then and both repositories answer from the day's cache.
+
+Three were waste rather than spend: a 30-second battery re-read, a 30-second clock for the next
+alarm, and `TimeDateViewModel`'s one-second clock. That last was the worst, because it did not
+even need a composition — a `while (true) { delay(1000) }` in `init` writing to a
+MutableStateFlow, ticking 86,400 times a day for the life of the ViewModel whether or not any
+screen collected it. Now `stateIn(WhileSubscribed(5_000))`, which stops when the last collector
+goes away.
+
+The sixth, `rememberNow`, was the shared display ticker and is now its own file. Besides
+pausing, it waits to the next boundary rather than a fixed period, which fixed something nobody
+had noticed: `delay(1000)` from an arbitrary start means the displayed second changes at an
+arbitrary offset into each real second, so the clock could still read 10:59 a moment after
+11:00 had arrived. `Ticker.millisUntilNextTick` is pure and tested on the property that
+matters — from any instant, adding the wait lands on a boundary — over seven periods and 2,000
+offsets each, which a fixed-period delay satisfies only at the one instant it starts aligned.
+
+Two more turned up later in the mascot: its dance frames and pose stages, same cause.
+
+Nine `collectAsState` became `collectAsStateWithLifecycle`. **Worth being precise:** no
+StateFlow here used `stateIn`/`WhileSubscribed` upstream and the periodic data refresh lives in
+WorkManager, so that change saves recomposition, not network. The network saving is the two
+repository loops. The original plan said otherwise and was wrong about the mechanism.
+
+Safe inside the screen saver, which is where a frozen clock would be worst: the dream is its
+own `LifecycleOwner`, sets `setViewTreeLifecycleOwner`, and moves itself to RESUMED in
+`onDreamingStarted`. Checked before the change, not after.
+
+### The recomposition finding
+
+The 29-field `DashboardUiState` was worth looking at, but the field count was not the problem.
+Every widget composable takes the whole `uiState`, Compose infers `List<T>` as unstable whatever
+T is, so `DashboardUiState` was unstable, so **no composable taking it could ever be skipped**.
+A weather refresh recomposed the headlines, the flights, the calendar and the mascot.
+
+Compose's own stability report says so, and there is now a switch to produce it:
+
+```powershell
+./gradlew assembleDebug -PcomposeMetrics=true     # -> app/build/compose-reports
+```
+
+| | before | after |
+|---|---|---|
+| skippable composables | 279 / 517 | **313 / 518** |
+| unstable arguments | 123 | **82** |
+
+Five `@Immutable` annotations did it: `DashboardUiState`, `WidgetLayout`, `WeatherView`,
+`NowPlayingView`, and `SettingsUiState` — which was worth 11 non-skippable composables alone.
+These are promises, so the reasoning lives in a comment on `DashboardUiState`: every field is a
+`val`, the view model only ever replaces the object with `copy()`, and the collections arrive as
+fresh lists from Room and the `data/` mappers with no mutable handle retained. If that stops
+being true the annotation must go, because Compose would show a stale panel and nothing would
+report an error.
+
+**What this does not do, and the finding underneath it.** The remaining 32 non-skippable
+composables mostly take domain types and Room entities directly — `List<NewsArticleEntity>`,
+`List<CalendarEventEntity>`, `SkySnapshot`, `List<PlanetaryPosition>`. No annotation fixes
+those, because the unstable thing is `List` itself. They are the cosmic widgets and the calendar
+timeline, which reach around the lens for their data instead of taking a view type from it.
+`EventView`, `HeadlineView` and `FlightView` were already stable precisely because they came
+from the lens. **So Room entities are in the UI, which CLAUDE.md says they must not be, and the
+fix is to finish what J4 started rather than to annotate the data layer into looking immutable.**
+That is the next real piece of architecture work here.
+
+### Dead plumbing
+
+- `getOverallFreshness` — no callers, and took a `CacheManager` it never used.
+- **The entire dark-mode chain.** A `DarkMode` preference was read in the view model, carried in
+  `DashboardUiState`, passed through `DashboardPager` into `RetroNewspaperDashboard` and on into
+  `QuantumSlateTheme`, where `useDarkTheme` was computed from it and then never used — the
+  colour scheme comes from `uiMode` alone. `saveDarkMode` had no caller anywhere, so there was
+  no way to set it and no effect if you had. Not a broken setting: four layers of plumbing to a
+  discarded value. Each mode has one designed palette, so `Theme` says that in a comment instead
+  of pretending to offer a switch; night behaviour is `DisplayPolicy` and `NightFace`.
+- The public `cacheStatus` StateFlow, which nothing outside the view model collected.
+
+Non-deprecation Kotlin warnings: 4 → **0**.
+
+### Motion and roles, written once
+
+Before J4 this would have been twelve edits. One `AnimatedContent` in `WidgetFrame` now covers
+every widget in every mode.
+
+The decision that matters is what *not* to animate. `contentKey` collapses every `Content` to one
+key, so arriving data updates the panel in place and only a real change of state crossfades.
+Keying on the presentation itself would have faded the weather panel on every reading — the same
+mistake the precedence rules exist to prevent, arriving by another route. That is a property, so
+`stateKey` is public and three tests pin it; making the key carry the data fails exactly the
+first of them.
+
+A fade and nothing else, 220ms in and 140ms out, `SizeTransform(clip = false)`. No slide and no
+scale: nothing should move across a wall display for someone who would rather it did not.
+
+29 `clickable` modifiers had **no role at all**. All 18 real ones now do, and the ones that open
+something carry an `onClickLabel`, so TalkBack says "double tap to read this article" rather
+than "button". Page dots and mode dots are `Role.Tab` since they navigate; a settings row that
+flips a boolean is `Role.Switch`, because announcing it as a button loses the state.
+
+Two of seven null `contentDescription`s were wrong. One was the photo frame, where the photo is
+the whole content and null announced nothing. The other was the mascot — and it was not wrong: I
+changed it and put it back, because both callers already wrap the image in a Box that sets the
+description from the mood, so describing the image too would have TalkBack say it twice. The
+comment there now says so, to stop the next person fixing it the same wrong way.
+
+### One policy rule, four settings files
+
+`IllustrationChain` gated on policy with its own `when`, so the rule behind "No AI" existed
+twice in two files — agreeing, but only because nobody had edited one. `IllustrationTier` now
+names the writing tier each one answers to, so both chains call `InsightPolicy.allows`. The two
+enums stay separate because the vocabularies genuinely differ: a picture's last resort is a
+pixel collage, a reading's is a template. What was shared was never the tiers, only the
+question. `OfflineGuaranteeTest` can no longer compare two rules, so its comment now says what
+it does pin — the correspondence, end to end through the real chain.
+
+`SettingsScreen.kt` was 1,330 lines doing four jobs, split along the section banners it already
+had: `SettingsScreen.kt` (361, scaffolding and routing), `SettingsSourceCards.kt` (608),
+`SettingsAppCards.kt` (331), `SettingsControls.kt` (335).
+
+One mistake there worth recording: pruning the import blocks by searching each file's body for
+each imported symbol drops `androidx.compose.runtime.getValue`, which nothing names because
+`by` resolves to it, and mangles an aliased import — 30 compile errors. The second attempt gave
+every file the full 90-line block, confirmed a clean build, and only then pruned to 28–46 each
+with the compiler as the oracle rather than inspection.
+
+### Verified, and not
+
+235/235 unit tests (13 new), lint 0 errors, 0 Kotlin warnings, `assembleDebug` ✅, 127 source
+files. Three mutation checks: a truncating modulo in the ticker, an animation key that carries
+data, and `IllustrationTier.DEVICE` repointed at `CLOUD` — each failed exactly the test meant
+to catch it.
+
+**None of it has been on a tablet.** `../TESTING.md` step 19 is 34 rows across five groups, and
+steps 17, 18 and 19 are one sitting by request — they overlap, and a failure in one will look
+like a failure in another. The honest summary of this pass is that it is a verified build of a
+great many small claims, several of which only a device can settle: whether the fade reads well
+at arm's length, whether TalkBack says what the roles promise, whether the tickers resume as
+well as pause, and whether the overnight battery drain actually fell.
 
 ---
 

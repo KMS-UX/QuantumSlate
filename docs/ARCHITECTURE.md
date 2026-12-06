@@ -72,6 +72,38 @@ Two pieces of the lens exist because of that work:
   reachable only through `observing`, which only the cosmic lens populates — so a
   conventional mode needing sunset had to bypass the lens and read `uiState.weather`.
 
+On 2026-12-06 the previous generation of widgets was deleted: `EnhancedWidgets.kt` and
+`Phase2Widgets.kt`, 1,203 lines with no call sites, which J4 had left compiling beside their
+replacements.
+
+`WidgetFrame` also owns the **motion** between states, and the rule there is what it does not
+animate. `contentKey` collapses every `Content` to one key, so data arriving updates a panel in
+place and only a change of state crossfades — keying on the presentation itself would fade the
+weather panel on every reading, which is the precedence rules' problem arriving by another
+route. `stateKey` is public so that this is a tested property rather than a comment.
+
+## Stability, and why it is an architecture question
+
+Compose infers `List<T>` as unstable whatever T is, so a composable taking a parameter that
+holds a list can never be skipped. Every widget takes `DashboardUiState`, so before 2026-12-06
+a weather refresh recomposed every panel in the current mode. Five `@Immutable` annotations
+took skippable composables from 279/517 to 313/518. Measure, never guess:
+
+```powershell
+./gradlew assembleDebug -PcomposeMetrics=true     # -> app/build/compose-reports
+```
+
+`@Immutable` is a promise. The one on `DashboardUiState` carries the reasoning; read it before
+breaking it.
+
+**The remaining 32 non-skippable composables are a layering problem, not a missing annotation.**
+They take `List<NewsArticleEntity>`, `List<CalendarEventEntity>`, `SkySnapshot` and
+`List<PlanetaryPosition>` directly — the cosmic widgets and the calendar timeline reaching
+around the lens for their data. `EventView`, `HeadlineView` and `FlightView` are stable because
+they *came* from the lens. So Room entities are in the UI, which the DTO rule below says they
+must not be, and the fix is to give those widgets lens view types rather than to annotate
+`data/` into looking immutable.
+
 ## Where data comes from
 
 | Area | Source | Key needed |
@@ -113,9 +145,12 @@ just goes empty:
 3. If it ever were missing, both chains call `error()` rather than return prose no provider
    produced. A deliberate choice, so it is pinned too.
 
-`IllustrationChain` gates on policy with its own `when` instead of calling
-`InsightPolicy.allows`, so the rule exists twice. They agree today, and a test compares them
-across every policy — but if you touch one, check the other.
+Both chains ask the same question of the same code: `IllustrationTier.policyEquivalent` names
+the writing tier each picture tier answers to, and `IllustrationChain` calls
+`InsightPolicy.allows` through it. Until 2026-12-06 it had its own `when` and the rule existed
+twice. The two enums stay separate because the vocabularies genuinely differ — a picture's last
+resort is a pixel collage, a reading's is a template — and it is the policy question that is
+shared, not the tiers.
 
 ## Offline and local endpoints
 
@@ -135,7 +170,7 @@ factory needs to win. Periodic work goes through `enqueueUniquePeriodicWork`.
 
 | Suite | Count | Needs |
 |---|---|---|
-| `app/src/test` | 227 `@Test` across 20 files | JVM only |
+| `app/src/test` | 235 `@Test` across 21 files | JVM only |
 | `app/src/androidTest` | 23 `@Test` across 4 files + runner | Device or emulator |
 
 **4 of the instrumented tests have never been executed** — `OfflineDashboardTest` was written
@@ -159,4 +194,15 @@ manual walk-through once failed four tests.
   and limits only — a mode may rename a flight, not restate it, and a test pins that by
   comparing the same flight across all three vocabularies.
 - Retired code stays in the tree only while it still compiles for free. When it costs
-  a fix, delete it instead — as the two retired modes were.
+  a fix, delete it instead — as the two retired modes were, and as the pre-lens widgets were
+  once a dead parameter in one of them became the build's only warning.
+- **Nothing ticks while nothing is on screen.** A stopped Activity keeps its composition, so a
+  `LaunchedEffect` with a `delay` keeps running on a docked tablet that nobody is looking at.
+  Display tickers go through `rememberNow`, which pauses below `STARTED` and waits to the next
+  boundary rather than a fixed period; loops that reach a repository wrap `repeatOnLifecycle`
+  themselves. The screen saver is its own `LifecycleOwner` and RESUMED while dreaming, so this
+  does not freeze it.
+- **Every clickable gets a role**, and one that opens something gets an `onClickLabel`. Page and
+  mode dots are `Role.Tab`; a row that flips a boolean is `Role.Switch`, since announcing it as
+  a button loses the state. A null `contentDescription` is for something a neighbouring label
+  already describes — check the parent's `semantics` before "fixing" one.
