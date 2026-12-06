@@ -1,5 +1,6 @@
 package com.quantumslate.dashboard.ui.components
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.quantumslate.dashboard.data.local.CacheExpiry
@@ -23,16 +24,35 @@ import com.quantumslate.dashboard.data.repository.WeatherLocationResolver
 import com.quantumslate.dashboard.data.repository.WeatherRepository
 import com.quantumslate.dashboard.domain.model.Weather
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * Comprehensive UI state for the entire dashboard
  */
+/**
+ * `@Immutable` is a promise, and this is the one place to read before breaking it.
+ *
+ * Compose treats `List<T>` as unstable whatever T is, because the interface could be a mutable
+ * list someone edits in place. That inference is what made every widget in every mode recompose
+ * on every state change: a weather refresh redrew the headlines, the flights, the calendar and
+ * the mascot, because a composable taking an unstable parameter can never be skipped. Measured
+ * before this annotation: 279 of 517 composables skippable.
+ *
+ * The promise holds here because of how the state is produced, not by luck. The view model only
+ * ever replaces this object with `copy()`, every field is a `val`, and the collections come from
+ * Room queries and the `data/` mappers as fresh lists that nothing retains a mutable handle to.
+ *
+ * What would break it: handing a `MutableList` in and then adding to it, or mutating an entity
+ * after it is in the state. Compose would not see the change and the panel would show stale
+ * content with no error anywhere - so if you ever need in-place mutation, remove the annotation
+ * rather than working around it.
+ */
+@Immutable
 data class DashboardUiState(
     // Weather
     val weather: Weather? = null,
@@ -74,37 +94,12 @@ data class DashboardUiState(
     val mascotState: MascotStateEntity? = null,
     val mascotAnimationsEnabled: Boolean = true,
 
-    // Appearance
-    val darkMode: PreferencesManager.DarkMode = PreferencesManager.DarkMode.AUTO,
-
     // Which widgets are shown, and in what order (Bible §5)
     val widgetLayout: WidgetLayout = WidgetLayout(),
     
     // Global
     val isRefreshing: Boolean = false
 ) {
-    /**
-     * Calculate overall data freshness status
-     */
-    fun getOverallFreshness(cacheManager: CacheManager): CacheLevel {
-        val timestamps = listOfNotNull(
-            weatherLastUpdated,
-            newsLastUpdated,
-            flightsLastUpdated
-        )
-        
-        if (timestamps.isEmpty()) return CacheLevel.EXPIRED
-        
-        val oldestTimestamp = timestamps.minOrNull() ?: return CacheLevel.EXPIRED
-        val ageMs = System.currentTimeMillis() - oldestTimestamp
-        
-        return when {
-            ageMs < 5 * 60 * 1000 -> CacheLevel.FRESH      // < 5 min
-            ageMs < 30 * 60 * 1000 -> CacheLevel.STALE     // < 30 min
-            ageMs < 2 * 60 * 60 * 1000 -> CacheLevel.EXPIRED // < 2 hours
-            else -> CacheLevel.VERY_OLD                    // > 2 hours
-        }
-    }
 }
 
 @HiltViewModel
@@ -126,11 +121,9 @@ class DashboardViewModel @Inject constructor(
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
     private val _cacheStatus = MutableStateFlow<Map<String, CacheManager.CacheInfo>>(emptyMap())
-    val cacheStatus: StateFlow<Map<String, CacheManager.CacheInfo>> = _cacheStatus.asStateFlow()
 
     init {
         _uiState.value = _uiState.value.copy(
-            darkMode = preferencesManager.getDarkMode(),
             widgetLayout = preferencesManager.getWidgetLayout()
         )
         viewModelScope.launch { cacheExpiry.purgeExpired() }
@@ -441,8 +434,7 @@ class DashboardViewModel @Inject constructor(
                 val mascotState = mascotRepository.getCachedMascotState()
                 _uiState.value = _uiState.value.copy(
                     mascotState = mascotState,
-                    mascotAnimationsEnabled = preferencesManager.areMascotAnimationsEnabled(),
-                    darkMode = preferencesManager.getDarkMode()
+                    mascotAnimationsEnabled = preferencesManager.areMascotAnimationsEnabled()
                 )
             } catch (e: Exception) {
                 // Use default mascot state on error

@@ -1,5 +1,7 @@
 package com.quantumslate.dashboard.data.local
 
+import androidx.compose.runtime.Immutable
+
 /**
  * Which dashboard widgets are shown, and in what order (Bible §5).
  *
@@ -26,6 +28,8 @@ enum class DashboardWidget(val key: String, val label: String) {
  * [order] holds every widget exactly once; enabling/disabling does not reorder, so a widget
  * toggled off and on again returns to where the user put it.
  */
+/** Immutable by construction: replaced with `copy()`, never edited. See DashboardUiState. */
+@Immutable
 data class WidgetLayout(
     val enabled: Set<DashboardWidget> = DashboardWidget.entries.toSet(),
     val order: List<DashboardWidget> = DashboardWidget.entries.toList()

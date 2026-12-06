@@ -1,5 +1,6 @@
 package com.quantumslate.dashboard.ui.screens.settings
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.quantumslate.dashboard.data.galaxy.GalaxyNewsRepository
@@ -22,6 +23,7 @@ import com.quantumslate.dashboard.domain.display.NightWindow
 import com.quantumslate.dashboard.domain.display.PageRotation
 import com.quantumslate.dashboard.work.UpdateScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,8 +31,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
 
+/**
+ * Immutable for the same reason as DashboardUiState - read the promise there before
+ * breaking it. Eleven of the thirty-two composables that could not be skipped took this
+ * one class.
+ */
+@Immutable
 data class SettingsUiState(
     // Keys — only whether each is set is exposed; values never reach the UI.
     val flightKeySet: Boolean = false,

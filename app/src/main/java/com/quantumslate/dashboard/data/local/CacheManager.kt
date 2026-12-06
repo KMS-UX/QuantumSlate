@@ -73,7 +73,7 @@ class CacheManager @Inject constructor(
     }
     
     private fun updateGlobalCacheStatus() {
-        val statusMap = widgetTimestamps.mapValues { (key, timestamp) ->
+        val statusMap = widgetTimestamps.mapValues { (_, timestamp) ->
             CacheInfo(
                 lastUpdated = timestamp,
                 level = getCacheLevel(timestamp),

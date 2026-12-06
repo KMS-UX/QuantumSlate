@@ -1,5 +1,7 @@
 package com.quantumslate.dashboard.ui.lens
 
+import androidx.compose.runtime.Immutable
+
 /**
  * The resolved state of one widget, ready to render.
  *
@@ -44,6 +46,8 @@ sealed interface WidgetPresentation<out T> {
  * [observing] is populated only for modes that ask for it, and is derived from cloud cover and
  * humidity the forecast call already returns — no second request.
  */
+/** Immutable: `hourly` and `daily` are fresh lists from the mappers. See DashboardUiState. */
+@Immutable
 data class WeatherView(
     val temperature: Double,
     val condition: String,
@@ -142,6 +146,8 @@ data class FlightView(
  * What is playing, from any app on the device. [track] carries the live position; render
  * `track.positionAt(SystemClock.elapsedRealtime())` on a ticker rather than a frozen number.
  */
+/** Immutable: a snapshot of one media session, replaced rather than edited. */
+@Immutable
 data class NowPlayingView(
     val title: String,
     /** Blank for sources that give none, such as many radio streams. */

@@ -188,10 +188,6 @@ class PreferencesManager @Inject constructor(
     fun getLocationEnabled(): Boolean = regularPrefs.getBoolean("location_enabled", true)
     fun saveLocationEnabled(enabled: Boolean) = regularPrefs.edit().putBoolean("location_enabled", enabled).apply()
 
-    fun getDarkMode(): DarkMode =
-        enumOrDefault(regularPrefs.getString("dark_mode", null), DarkMode.AUTO)
-    fun saveDarkMode(mode: DarkMode) = regularPrefs.edit().putString("dark_mode", mode.name).apply()
-
     fun getDefaultUiMode(): UiMode =
         enumOrDefault(regularPrefs.getString("default_ui_mode", null), UiMode.default)
             .takeIf { it.isShipping } ?: UiMode.default
@@ -334,7 +330,6 @@ class PreferencesManager @Inject constructor(
         raw?.let { value -> enumValues<T>().firstOrNull { it.name == value } } ?: fallback
 
     enum class UpdateMode { DAILY, AMBIENT, REAL_TIME }
-    enum class DarkMode { LIGHT, DARK, AUTO }
     // ==================== Widget layout (Bible §5) ====================
 
     /**

@@ -70,6 +70,21 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+
+        // Compose stability reports, off unless asked for:
+        //   ./gradlew assembleDebug -PcomposeMetrics=true
+        // Writes which composables are skippable and why each class is stable or not, to
+        // app/build/compose-reports. This is how the recomposition claims in PROGRESS were
+        // measured rather than assumed - it needs no device.
+        if (project.findProperty("composeMetrics") == "true") {
+            val dir = layout.buildDirectory.get().asFile.absolutePath
+            freeCompilerArgs = freeCompilerArgs + listOf(
+                "-P",
+                "plugin:androidx.compose.compiler.plugins.kotlin:reportsDestination=$dir/compose-reports",
+                "-P",
+                "plugin:androidx.compose.compiler.plugins.kotlin:metricsDestination=$dir/compose-reports"
+            )
+        }
     }
     buildFeatures {
         compose = true

@@ -302,7 +302,7 @@ class MascotRepository @Inject constructor(
                 val flights = flightRepository.getCachedFlights()
                 val musicPlaying = nowPlayingRepository.nowPlaying.value?.isPlaying == true
                 
-                val character = preferencesManager.getMascotCharacter() ?: "robot"
+                val character = preferencesManager.getMascotCharacter()
                 val animationsEnabled = preferencesManager.areMascotAnimationsEnabled()
                 
                 // Calculate mood based on data

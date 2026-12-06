@@ -129,10 +129,7 @@ fun DashboardPager(
                     // Likewise dark by design: an observing dashboard must not flash white.
                     CosmicDashboard(onNavigateToSettings = onNavigateToSettings)
 
-                else -> RetroNewspaperDashboard(
-                    onNavigateToSettings = onNavigateToSettings,
-                    darkMode = uiState.darkMode
-                )
+                else -> RetroNewspaperDashboard(onNavigateToSettings = onNavigateToSettings)
             }
             }
 
@@ -168,7 +165,7 @@ fun DashboardPager(
     // Outside the pager's Surface, so reading never triggers a mode swipe or the
     // long-press widget sheet, and above the mode indicator.
     val readerMode = DASHBOARD_MODES.getOrNull(currentMode) ?: PreferencesManager.UiMode.default
-    QuantumSlateTheme(uiMode = readerMode, darkMode = uiState.darkMode) {
+    QuantumSlateTheme(uiMode = readerMode) {
         NewsReaderOverlay(
             state = newsReader,
             mode = readerMode,

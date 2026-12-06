@@ -1,7 +1,6 @@
 package com.quantumslate.dashboard.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -69,16 +68,12 @@ private val CosmicColorScheme = darkColorScheme(
 @Composable
 fun QuantumSlateTheme(
     uiMode: PreferencesManager.UiMode = PreferencesManager.UiMode.default,
-    darkMode: PreferencesManager.DarkMode = PreferencesManager.DarkMode.AUTO,
     content: @Composable () -> Unit
 ) {
-    val isSystemInDark = isSystemInDarkTheme()
-    val useDarkTheme = when (darkMode) {
-        PreferencesManager.DarkMode.LIGHT -> false
-        PreferencesManager.DarkMode.DARK -> true
-        PreferencesManager.DarkMode.AUTO -> isSystemInDark
-    }
-
+    // There is deliberately no light/dark switch. Each shipping mode has one designed palette -
+    // the newspaper is paper, QuantumEffect and Cosmic are dark by design - so a system dark
+    // mode has nothing to toggle. A DarkMode preference used to be read here and discarded; see
+    // the 2026-12-06 entry in PROGRESS. Night behaviour lives in DisplayPolicy and NightFace.
     val colorScheme = when (uiMode) {
         PreferencesManager.UiMode.QUANTUM_DAILY -> RetroColorScheme
         PreferencesManager.UiMode.QUANTUM_EFFECT -> QuantumEffectColorScheme

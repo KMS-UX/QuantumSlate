@@ -70,13 +70,9 @@ import kotlinx.coroutines.delay
 @Composable
 fun RetroNewspaperDashboard(
     modifier: Modifier = Modifier,
-    onNavigateToSettings: () -> Unit = {},
-    darkMode: PreferencesManager.DarkMode = PreferencesManager.DarkMode.AUTO
+    onNavigateToSettings: () -> Unit = {}
 ) {
-    QuantumSlateTheme(
-        uiMode = PreferencesManager.UiMode.QUANTUM_DAILY,
-        darkMode = darkMode
-    ) {
+    QuantumSlateTheme(uiMode = PreferencesManager.UiMode.QUANTUM_DAILY) {
         Surface(
             modifier = modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
