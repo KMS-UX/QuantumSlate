@@ -1,35 +1,61 @@
 # QuantumSlate
 
 An Android tablet dashboard that displays ambient information — time, weather, calendar,
-news, flights and now-playing — across four swappable visual modes, with a reactive mascot.
+news, flights, the sky, device vitals and now-playing — across three swappable visual
+modes, with a reactive mascot.
 
-> **Status: builds, installs, and is not yet verified on a device.**
-> See [progress.md](progress.md) for what is actually verified and
-> [ROADMAP.md](ROADMAP.md) for what remains. Claims in this README are limited to things
-> that have been checked.
+> **Status (2026-12-06): runs on a tablet.** 212 unit tests and 19 instrumented tests
+> pass, lint is clean, and Round 2 was walked through on a physical device on 2026-09-14.
+> What is verified and what is not is recorded in [docs/PROGRESS.md](docs/PROGRESS.md);
+> what remains is in [ROADMAP.md](ROADMAP.md). Claims here are limited to things checked
+> against the code or the device.
+
+| I want to… | Read |
+|---|---|
+| Find where something lives in the code | [docs/CODEMAP.md](docs/CODEMAP.md) — generated, grep it |
+| Understand how it fits together | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Build it and get keys | [SETUP_GUIDE.md](SETUP_GUIDE.md) |
+| Test it on a device | [TESTING.md](TESTING.md) |
+| Know what is done and what is next | [docs/PROGRESS.md](docs/PROGRESS.md), [ROADMAP.md](ROADMAP.md) |
+| Read the original brief | [docs/QuantumSlateBible_1.0.md](docs/QuantumSlateBible_1.0.md) |
+| Work on this with Claude Code | [CLAUDE.md](CLAUDE.md) |
 
 ---
 
 ## What it does
 
-**Four dashboard modes**, switched by horizontal swipe or by tapping the mode dots:
+**Three dashboard modes**, switched by horizontal swipe or by tapping the mode dots.
+Each is three swipeable pages, two columns on a tablet:
 
-| Mode | Character |
-|---|---|
-| **Minimalist** | Large type, generous whitespace, essentials only |
-| **Data-Dense** | Compact grid, monospace numerics, colour-coded sections |
-| **Retro Newspaper** | 1950s front page — Playfair masthead, folio line, column rules |
-| **QuantumEffect** | Pixel-art sci-fi HUD — scanlined panels, corner ticks, stat bars |
+| Mode | Character | Pages |
+|---|---|---|
+| **Quantum Daily** | 1950s front page — Playfair masthead, folio line, column rules | Front Page · Weather & Almanac · Reading Room |
+| **QuantumEffect** | Pixel-art sci-fi HUD — scanlined panels, corner ticks, stat bars | Overview · Operations · Comms & Audio |
+| **Cosmic** | The computed sky — zodiac wheel, moon phase, aspects | Sky · Readings & Day · Dispatches & Audio |
 
-**Widgets:** Time & Date · Weather · Calendar · News (RSS/Atom) · Flight status ·
-Spotify now-playing · Quantum Boy mascot.
+Minimalist and Data-Dense were retired on 2026-08-28: they differed in skin only, and
+each extra mode multiplied where every widget and fix had to be wired. Their code is
+still in the tree, unreferenced.
+
+**Widgets:** Time & Date · Weather and air quality · Calendar · News (RSS/Atom) ·
+Flight status · Now Playing · Day timeline · Device vitals · Photo frame ·
+Morning Edition · Galactic Wire · Sky readings · Quantum Boy mascot.
+
+**Written by a model, when you have one.** The Morning Edition and the Galactic Wire
+compose the day's text through a chain — template, then a local model, then Gemini —
+and the Wire's picture through another: pixel collage, then ComfyUI, then Gemini. With
+no keys you still get text and a picture; Settings tells you which tier produced them
+and why the others were skipped.
 
 **Mascot.** Quantum Boy reacts to your data through a five-state mood engine
-(happy / neutral / concerned / excited / sleepy). He is **static at rest** — a dashboard is
-on display for hours, so he only animates when he has something to report.
+(happy / neutral / concerned / excited / sleepy). He is **static at rest** — a dashboard
+is on display for hours, so he only animates when he has something to report.
 
 **Offline.** Every widget renders from a Room cache and shows how stale it is. Nothing
 requires a network connection to display.
+
+**Also a screen saver.** A `DreamService` runs the dashboard while the tablet is docked
+or charging.
 
 ---
 
@@ -37,65 +63,39 @@ requires a network connection to display.
 
 - Android **7.0 (API 24)** or newer — built and tested against API 34
 - Tablet or phone; layouts are tablet-oriented
-- JDK **17** and the Android SDK to build
+- **JDK 17** and the Android SDK. Gradle 8.2 / AGP 8.2 do **not** support newer JDKs.
 
 ## Building
 
-```bash
-./gradlew assembleDebug
-```
-
-The APK lands at `app/build/outputs/apk/debug/app-debug.apk`.
-
-Create a `local.properties` in the repo root pointing at your SDK (this file is gitignored):
+Create `local.properties` in the repo root (gitignored) pointing at your SDK:
 
 ```
-sdk.dir=/path/to/Android/Sdk
+sdk.dir=C:/Users/you/AppData/Local/Android/Sdk
 ```
-
-Run the checks:
 
 ```bash
-./gradlew testDebugUnitTest lintDebug
+./gradlew assembleDebug                      # APK → app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest lintDebug        # the checks that run without a device
 ```
 
 ---
 
 ## API keys
 
-The app ships with **no keys**. Every network widget stays empty until you add your own in
-**Settings** (gear icon, top-right of any mode). Keys are stored in
-`EncryptedSharedPreferences` and are never written to logs.
+The app ships with **no keys**, and nothing here is needed to *launch* it. Keys are
+entered in **Settings** (gear icon, top-right), stored in `EncryptedSharedPreferences`,
+and redacted from network logs. See [SETUP_GUIDE.md](SETUP_GUIDE.md) for how to get each.
 
-See **[SETUP_GUIDE.md](SETUP_GUIDE.md)** for how to obtain each one.
-
-| Widget | Needs | Notes |
+| Feature | Needs a key | Without one |
 |---|---|---|
-| Weather | OpenWeatherMap API key | Free tier is generous |
-| Flights | aviationstack access key | **Free tier: 100 requests/month, HTTP only** |
-| Spotify | Spotify Client ID | OAuth via browser; no secret needed (PKCE) |
-| Calendar | `READ_CALENDAR` permission | No account setup — reads calendars already on the device |
-| News | Nothing | Add any RSS/Atom feed URL in the widget |
-
----
-
-## Architecture
-
-```
-ui/          Compose screens, four dashboards, theme, navigation
-domain/      Plain models (Weather, CalendarEvent, MascotState, …)
-data/local/  Room database, DAOs, preferences, cache expiry
-data/remote/ Retrofit services, DTOs, flight provider abstraction
-data/repository/  Repositories, one per data source
-work/        WorkManager sync + the real-time foreground service
-```
-
-MVVM with Hilt. A single `DashboardViewModel` is scoped to the dashboard back-stack entry,
-so all four modes share one instance and one set of loaded data.
-
-**Flight providers are pluggable.** `FlightDataSource` is an interface; aviationstack is one
-implementation. Switching providers is a new implementation plus one Hilt binding — nothing
-in the repository, view model or UI changes.
+| Weather, air quality | No — Open-Meteo is keyless | Works |
+| Calendar | No — `READ_CALENDAR`, reads calendars already on the device | Works once granted |
+| News | No — add any RSS/Atom URL | Works |
+| Now Playing | No — notification listener access | Works once granted |
+| Sky, day timeline, device vitals, photos | No — computed or read on device | Works |
+| Flights | **Yes** — AeroDataBox, or aviationstack | Widget stays empty |
+| Morning Edition / Galactic Wire text | Only past the template tier | Template text |
+| Wire picture | Only past the collage tier | Pixel collage |
 
 ---
 
@@ -107,24 +107,23 @@ in the repository, view model or UI changes.
 | Ambient | Every 30 minutes | Moderate |
 | Real-time | Every minute, foreground service | High — the notification says so |
 
-Flights ignore all of this and follow `FlightPollingPolicy` instead: nothing while a flight
-is far off, every 15 minutes from 3h before departure until 2h after arrival, and nothing at
-all once landed. On a 100-request/month tier, minute-level polling would exhaust the quota in
-under two hours.
+Flights ignore all of this and follow `FlightPollingPolicy` instead: nothing while a
+flight is far off, every 15 minutes from 3h before departure until 2h after arrival, and
+nothing at all once landed. On a 100-request/month tier, minute-level polling would
+exhaust the quota in under two hours.
 
 ---
 
 ## Known limitations
 
-- **Not verified on a device.** The build is clean and unit-tested; runtime behaviour is not
-  yet confirmed.
 - **Performance targets unmeasured** — Bible §6 sets <100MB RAM, <2s cold start, 60fps.
-  None of these can be checked without a device, so none are claimed.
-- **Certificate pinning is deliberately not implemented.** See `progress.md` for the
-  reasoning; the short version is that a provider rotating its certificate would brick the
-  feature with no way to recover short of shipping a new APK.
-- **aviationstack's free tier is HTTP-only**, so a cleartext exception is scoped to that one
-  host. Every other host requires TLS.
+  Measuring them needs `adb` on a device; see TESTING.md step 14. None are claimed.
+- **One crash seen on physical hardware remains unreproduced.** See docs/PROGRESS.md.
+- **ComfyUI has not been driven from the tablet** — only from the PC.
+- **Certificate pinning is deliberately not implemented.** A provider rotating its
+  certificate would brick the feature with no recovery short of a new APK.
+- **Cleartext HTTP is scoped**, by `LocalCleartextGuard`, to private address ranges plus
+  aviationstack's HTTP-only free tier. Every other host requires TLS.
 - **One mascot character.** The spec asks for four; the art exists for one.
 - **Reordering uses up/down buttons**, not drag-and-drop, so it does not fight the swipe
   gesture and works with TalkBack.
@@ -133,5 +132,5 @@ under two hours.
 
 ## Licence
 
-Personal project. Quantum Boy artwork and the QuantumEffect palette come from the author's
-own design systems.
+Personal project. Quantum Boy artwork and the QuantumEffect palette come from the
+author's own design systems.

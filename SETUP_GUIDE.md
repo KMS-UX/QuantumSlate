@@ -41,20 +41,31 @@ Tap the **gear icon, top-right** on any dashboard mode. All keys are stored in
 
 ---
 
-## 3. Weather — OpenWeatherMap
+## 3. Weather — Open-Meteo (no key)
 
-1. Create a free account at <https://openweathermap.org/api>
-2. Open **My API keys** and copy the default key
-3. Paste it into **Settings → API Configuration → OpenWeatherMap API Key**
+**Nothing to sign up for.** Open-Meteo needs no key, and it carries the hourly, daily, UV
+and air-quality fields the day timeline uses. The OpenWeatherMap key was retired on
+2026-08-28 along with its DTO.
 
-**A new key takes up to a couple of hours to activate.** Until then requests return 401 and
-the weather widget shows an error — this is normal and not a bug in the app.
+Set the location in the weather card: **Device location** (falls back to the city below when
+location is unavailable) or **City only** (never uses location).
 
-Also set **Settings → Location** or the app falls back to a default coordinate.
+Open-Meteo is CC BY 4.0 — the attribution line in the weather card must stay.
 
 ---
 
-## 4. Flights — aviationstack
+## 4. Flights — AeroDataBox or aviationstack
+
+Two providers are implemented; either one is enough. Pick in the flights card.
+
+| | aviationstack | AeroDataBox |
+|---|---|---|
+| Free allowance | 100 lookups/month | ~200 lookups/month (400 units, 2 per lookup) |
+| Transport | **HTTP only** | HTTPS |
+| Detail | Status and times | Gates, terminals, revised times |
+| Sign-up | <https://aviationstack.com/signup/free> | Free, personal use |
+
+### aviationstack
 
 1. Sign up at <https://aviationstack.com/signup/free>
 2. Copy the **API Access Key** from your dashboard
@@ -86,28 +97,39 @@ departure, nothing once landed. A whole flight costs roughly 20 requests.
 
 ---
 
-## 5. Spotify — OAuth
+## 5. Now Playing — notification listener (no key)
 
-Spotify needs a registered app, not just a key.
+Spotify OAuth was removed on 2026-09-13: Spotify stopped accepting app-scheme redirects, and
+a registered app, a client ID and a redirect URI were a lot of setup for one widget.
 
-1. Go to <https://developer.spotify.com/dashboard> and **Create app**
-2. Name it anything; for **Redirect URI** enter **exactly**:
+The app now reads whatever **media session** is active, so any player works — Spotify, a
+podcast app, a radio stream — and there is nothing to register.
 
-   ```
-   quantumslate://spotify-callback
-   ```
+Grant **notification listener access** from the now-playing card in Settings, or under
+**Android Settings → Apps → Special app access → Notification access**. Android offers no
+way for an app to request this in a dialog, so the card deep-links you there.
 
-3. Select **Android** as the platform and save
-4. Copy the **Client ID** (you do **not** need the Client Secret — the app uses
-   Authorization Code + PKCE, because a mobile app cannot keep a secret)
-5. In **Settings → Spotify**, paste the Client ID and press **Save**
-6. Press **Connect**. A browser tab opens for consent; approving returns you to the app
+---
 
-If Connect does nothing, the Client ID has not been saved yet — the button stays disabled
-until it is. If the browser reports an invalid redirect URI, it does not match the dashboard
-entry character for character.
+## 5b. Written text and pictures — optional
 
-Scopes requested are read-only: `user-read-currently-playing`, `user-read-playback-state`.
+The Morning Edition and the Galactic Wire work with **no key at all**: a template writes the
+text and a pixel collage draws the picture. Keys only buy you better tiers.
+
+**Text** — chain order is template → local model → Gemini:
+
+- *Local model:* enter its address in **Cosmic insight**. Plain HTTP is allowed for private
+  address ranges only (`LocalCleartextGuard`).
+- *Gemini:* paste a key in **Cosmic insight**.
+
+**Pictures** — chain order is pixel collage → ComfyUI → Gemini, in **Galactic Wire
+pictures**:
+
+- *ComfyUI:* start it on your PC with `--listen`, then enter `http://<PC address>:8188`.
+- *Gemini images:* about US$0.04 per picture billed to your Gemini key — Google has no free
+  image tier. Used only when the PC is unavailable.
+
+Each card reports which tier produced today's output and why the others were skipped.
 
 ---
 
@@ -125,7 +147,8 @@ prompt is all that is required. If you decline and change your mind, grant it un
 ## 7. News
 
 No key. Tap **+** on the news widget and paste any RSS or Atom feed URL. It must start with
-`https://` — cleartext is blocked for every host except the flight API.
+`https://` — cleartext is allowed only for private address ranges and aviationstack's
+HTTP-only tier.
 
 Example: `https://feeds.bbci.co.uk/news/rss.xml`
 
@@ -146,10 +169,11 @@ Example: `https://feeds.bbci.co.uk/news/rss.xml`
 
 | Symptom | Cause |
 |---|---|
-| Weather shows an error with a valid key | New OpenWeatherMap keys take up to 2 hours to activate |
+| Weather empty | No key is involved — check the location setting and the card's status line |
 | Flight widget empty with a valid key | Monthly budget exhausted, or the flight number is not currently in aviationstack's data |
-| Spotify **Connect** does nothing | Client ID not saved yet |
-| Spotify returns "invalid redirect URI" | Dashboard entry does not exactly match `quantumslate://spotify-callback` |
+| Now Playing empty while music is playing | Notification listener access not granted |
+| Morning Edition / Wire says "offline" | No model key or local model reachable — expected; the template tier wrote it |
+| ComfyUI unreachable from the tablet | ComfyUI not started with `--listen`, or the PC address is not a private-range address |
 | Calendar always empty | Permission not granted, or there are genuinely no events in the next 7 days |
 | News widget empty | No feeds added, or the URL is not `https://` |
 | Everything empty on a fresh install | Expected — no keys ship with the app |

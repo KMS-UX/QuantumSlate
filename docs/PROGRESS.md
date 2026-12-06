@@ -1,5 +1,11 @@
 # QuantumSlate Android Dashboard - Progress Log
 
+> Reverse-chronological: newest first. This is the record of what was **done and
+> verified**, with dates. It is long on purpose — read the top section for current state
+> and search for a date or a feature name rather than reading it through. For how the app
+> works now, [ARCHITECTURE.md](ARCHITECTURE.md); for where code lives,
+> [CODEMAP.md](CODEMAP.md).
+
 ## Current Status: 🟢 ROUND 2 COMPLETE — Phases I–M done, APK ready for device testing
 
 **Last verified:** 2026-09-14 — 212/212 unit, 19/19 instrumented (Pixel_10a, API 37), lint 0 errors,
@@ -11,7 +17,7 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 **Device test (user, 2026-09-14):** everything in Round 2 works on the tablet. The ComfyUI
 picture tier has not been tried from the tablet yet.
 
-Plan of record for this work: [MERGE_PLAN.md](MERGE_PLAN.md), phases I–O.
+Plan of record for this work: [MERGE_PLAN.md](archive/MERGE_PLAN.md), phases I–O.
 
 ---
 
@@ -648,7 +654,7 @@ and step 2 folds into it for free.
 
 **4. Phase O — docs and the offline test pass.**
 `README.md` and `SETUP_GUIDE.md` do not yet mention the cosmic mode or the insight tiers.
-`TESTING.md` needs a scripted pass in airplane mode with no keys configured, asserting that
+`../TESTING.md` needs a scripted pass in airplane mode with no keys configured, asserting that
 every cosmic feature still produces a reading and the badge reads `OFFLINE` — the requirement
 the whole insight layer exists to satisfy, and the one most likely to regress silently.
 

@@ -1,0 +1,118 @@
+# ARCHITECTURE
+
+How QuantumSlate is put together, and the rules that keep it that way. For *where a
+given declaration lives*, use [CODEMAP.md](CODEMAP.md) — it is generated from the
+source and is the cheapest thing to read.
+
+Verified against the tree on 2026-12-06.
+
+---
+
+## Shape
+
+Single Gradle module (`:app`), Kotlin, Jetpack Compose, MVVM, Hilt, Room.
+`minSdk 24`, `compileSdk`/`targetSdk 34`, JVM target 17. AGP 8.2.0, Kotlin 1.9.20,
+Gradle 8.2 — **Gradle 8.2 and AGP 8.2 do not support JDKs newer than 17.**
+
+```
+MainActivity
+  └─ QuantumSlateNavHost
+       ├─ DashboardPager          swipe between shipping modes
+       │    └─ <Mode>Dashboard    one file per mode, each declaring 3 pages
+       │         └─ PagedDashboard
+       │              └─ PageSection → widget composable
+       │                   └─ ui/lens  decides how that widget looks in this mode
+       └─ SettingsScreen           grouped by source
+```
+
+Data flows one way: `data/remote` (DTOs) → `data/repository` (joins Room cache +
+network) → `domain/model` → view model → composable. **DTOs never leave `data/`.**
+
+## The three shipping modes
+
+`PreferencesManager.UiMode` is the single source of truth. `UiMode.shipping` is what
+the pager renders, in enum order:
+
+| Mode | `displayName` | Pages |
+|---|---|---|
+| `QUANTUM_DAILY` | Quantum Daily | Front Page · Weather & Almanac · Reading Room |
+| `QUANTUM_EFFECT` | QuantumEffect | Overview · Operations · Comms & Audio |
+| `COSMIC` | Cosmic | Sky · Readings & Day · Dispatches & Audio |
+
+`MINIMALIST` and `DATA_DENSE` are retired (`isShipping = false`). Their dashboard
+files still compile but **nothing references them** — confirmed by search, not by
+assumption. Do not extend them; do not count them when you count modes.
+
+## The widget lens
+
+The thing most worth understanding. Early on, every widget had a hand-written variant
+per mode, so N widgets × M modes was the cost of any change. `ui/lens` inverts that:
+a widget renders its data once, and `WidgetPresenter` + `ModeVocabulary` supply the
+frame, the wording and the type treatment for the current mode.
+
+**So: add a widget once, in `ui/components`, and present it through the lens.** A new
+`if (mode == ...)` branch inside a widget is the smell this layer exists to remove.
+
+## Where data comes from
+
+| Area | Source | Key needed |
+|---|---|---|
+| Weather, air quality | Open-Meteo | No |
+| Calendar | `CalendarContract` on the device | No (runtime permission) |
+| News | User's RSS/Atom feeds | No |
+| Now Playing | `NotificationListenerService` on active media sessions | No (listener access) |
+| Sky (sun, moon, planets, aspects) | Computed on device in `data/astro` | No |
+| Device vitals, next alarm | Android APIs | No |
+| Photos | Device photo library | No (runtime permission) |
+| Flights | AeroDataBox, or aviationstack | Yes |
+| Written text (Morning Edition, Galactic Wire) | Template → local model → Gemini | Only beyond template |
+| Wire picture | Pixel collage → ComfyUI → Gemini | Only beyond collage |
+
+Keys live in `EncryptedSharedPreferences` via `PreferencesManager` and are redacted
+from network logs. **Never log a key, never put one in a default, never commit one.**
+
+## Chains, not switches
+
+Written text and pictures each go through a provider chain that degrades instead of
+failing: `data/insight/ChainedInsightProvider` and
+`data/illustration/WireIllustrationRepository`. Every tier reports *why* it was
+skipped, and Settings shows that per source (`ui/screens/settings/SourceStatus.kt`).
+
+The rule this encodes: **a missing key or an unreachable service must downgrade the
+output, never blank the widget.** Every widget renders from the Room cache and shows
+how stale it is.
+
+## Offline and local endpoints
+
+A local model or a ComfyUI on the LAN is plain HTTP. `data/remote/LocalCleartextGuard`
+permits cleartext only for private address ranges; everything else stays HTTPS. If you
+touch network config, that guard and `res/xml/network_security_config.xml` move
+together.
+
+## Background work
+
+`work/` holds the WorkManager pieces. `QuantumSlateApplication` implements
+`Configuration.Provider` and supplies a `HiltWorkerFactory` — WorkManager's default
+startup initializer is **removed** in the manifest, not merged, because a custom
+factory needs to win. Periodic work goes through `enqueueUniquePeriodicWork`.
+
+## Testing
+
+| Suite | Count | Needs |
+|---|---|---|
+| `app/src/test` | 212 `@Test` across 19 files | JVM only |
+| `app/src/androidTest` | 19 `@Test` across 3 files + runner | Device or emulator |
+
+Those counts are generated into [CODEMAP.md](CODEMAP.md) — read them from there
+rather than quoting this table, which can age.
+
+The instrumented runner resets the start theme, because a leftover preference from a
+manual walk-through once failed four tests.
+
+## Conventions worth keeping
+
+- One Hilt module per concern in `di/`. Every binding lives there, nowhere else.
+- Room migrations are destructive on purpose: every table is an API cache.
+- `data/astro` is pure. No I/O, no Android types — that is why it is cheaply testable.
+- Retired code stays in the tree only while it still compiles for free. When it costs
+  a fix, delete it instead.

@@ -1,8 +1,18 @@
 # QuantumSlate — Completion Roadmap
 
 **Created:** 2026-08-26, after the first on-device test.
-**Governing spec:** `QuantumSlateBible_1.0.md`
-**Current state:** Phases A–H delivered. See `progress.md`; device testing is the next step, per `TESTING.md`.
+**Governing spec:** [`docs/QuantumSlateBible_1.0.md`](docs/QuantumSlateBible_1.0.md)
+**Current state (2026-12-06):** Phases A–H delivered, then phases I–N from the CosmicDaily
+merge ([`docs/archive/MERGE_PLAN.md`](docs/archive/MERGE_PLAN.md)). Round 2 was walked
+through on a tablet on 2026-09-14. Phase J4 deferred, Phase O outstanding.
+See [`docs/PROGRESS.md`](docs/PROGRESS.md) for what is verified and
+[`TESTING.md`](TESTING.md) step 16 for what a device still has to confirm.
+
+> **This document is a phase log, not a description of the app.** Much of what follows was
+> written in August and records decisions in the order they were taken — including ones
+> later reversed (the four-mode gate below became three modes; the OpenWeatherMap and
+> Spotify items were retired). For how the app works *now*, read
+> [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/CODEMAP.md`](docs/CODEMAP.md).
 
 ---
 
@@ -15,9 +25,9 @@
 | Calendar | **Local `CalendarContract`** — no Google Sign-In, no Cloud Console. Reads calendars already synced on device. |
 | Flight data | **Pluggable `FlightDataSource`** + adaptive polling. aviationstack (100 req/mo) is the first implementation. |
 | Delivery | **One APK at the end.** Every phase must still compile + lint clean before the next begins. |
-| Progress tracking | **`progress.md` is updated at every phase completion**, not only at handoff. |
+| Progress tracking | **`docs/PROGRESS.md` is updated at every phase completion**, not only at handoff. |
 
-### ✅ Art-style gate — RESOLVED 2026-08-27
+### ✅ Art-style gate — RESOLVED 2026-08-27 — *superseded 2026-08-28 by the two-mode pivot; Cosmic was added 2026-08-31, so the shipping count is three*
 
 | Question | Decision |
 |---|---|
@@ -100,7 +110,7 @@ Source art is already approved and, helpfully, already drawn as evenly-spaced lo
 | ~~D3~~ | ✅ **Done** — replaced the 20 stub Lottie files with a frame-based `MascotRenderer`. **Static at rest**, stepped frame advance on state change — battery-safe and matches the house style. | `LottieMascotWidget.kt` → `MascotWidget.kt` |
 | ~~D4~~ | ✅ **Done** — mascot on all three modes, sized/placed per mode. | Bible §7: 100–150dp |
 | ~~D5~~ | ⚠️ **Not implemented** — base art has no accessory layers; recorded, not faked. (umbrella when raining, etc.) — defer if the base art doesn't support it; note as a gap rather than faking it. | |
-| ~~D6~~ | ✅ **Done** — Quantum Boy only; dead character picker removed. or reduce it to Quantum Boy + variants — **this is a deliberate divergence from Bible §7 and must be recorded in `progress.md`.** | |
+| ~~D6~~ | ✅ **Done** — Quantum Boy only; dead character picker removed. or reduce it to Quantum Boy + variants — **this is a deliberate divergence from Bible §7 and must be recorded in `docs/PROGRESS.md`.** | |
 
 **Mood → pose mapping (all sourced from existing art):**
 
@@ -220,7 +230,7 @@ the richer content (K, L) somewhere to live, so they come before it.
 ### Phase M — Test pass & handoff — ✅ complete 2026-09-14
 
 Unit + instrumented suites, emulator walk-through of every item (portrait and landscape tablet
-emulator), progress.md, APK.
+emulator), docs/PROGRESS.md, APK.
 
 ---
 

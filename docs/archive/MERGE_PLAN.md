@@ -1,14 +1,18 @@
 # MERGE_PLAN — CosmicDaily → QuantumSlate
 
+> **ARCHIVED 2026-12-06. Historical.** Phases I–N landed; see
+> [../PROGRESS.md](../PROGRESS.md). Kept for the provenance section and the
+> port/discard reasoning.
+
 **Created:** 2026-08-30
-**Governing spec:** `QuantumSlateBible_1.0.md` (CosmicDaily was generated from the same
+**Governing spec:** `docs/QuantumSlateBible_1.0.md` (CosmicDaily was generated from the same
 master prompt — see Provenance below)
-**Predecessor:** [ROADMAP.md](ROADMAP.md), phases A–H
+**Predecessor:** [ROADMAP.md](../../ROADMAP.md), phases A–H
 **Status:** Phases I, J, K, L, M and N implemented 2026-08-31; first device round 2026-09-05.
 Phase J4 deferred and Phase O outstanding — see "Delivered" at the end of this document.
 123 unit tests pass, lint is clean, `assembleDebug` produces an APK, and the cosmic mode has
 been driven end to end on an emulator. One crash reported on physical hardware remains
-unreproduced — see `progress.md`.
+unreproduced — see `docs/PROGRESS.md`.
 
 ---
 
@@ -16,7 +20,7 @@ unreproduced — see `progress.md`.
 
 `CosmicDaily/CosmicDaily.md` is not a CosmicDaily design document. It is the original
 "SlateDashboard" master prompt — section for section the same file as
-`QuantumSlateBible_1.0.md`, differing only in the project name and some escaped-markdown
+`docs/QuantumSlateBible_1.0.md`, differing only in the project name and some escaped-markdown
 artefacts from a paste. Its closing section instructs the reader to hand it to Google AI
 Studio *and* to Claude Code.
 

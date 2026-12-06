@@ -1,7 +1,12 @@
 # QuantumSlate — Device Test Script
 
-Work top to bottom. **Order matters**: nothing data-driven can pass until the API keys in
-Step 2 are entered.
+**Last reconciled against the code: 2026-12-06.** Three shipping modes
+(Quantum Daily → QuantumEffect → Cosmic), three pages each. If a row here disagrees with
+the app, the app is right — fix the row.
+
+Work top to bottom. **Order matters**: nothing data-driven can pass until the keys in
+Step 2 are entered. Weather, calendar, news, now-playing, sky, device vitals and photos
+need no key at all.
 
 Mark each row **PASS** / **FAIL** / **N/A** and note anything unexpected. A `FAIL` with the
 step number is far more actionable than "almost nothing worked".
@@ -26,13 +31,14 @@ adb logcat -s QuantumSlateHttp:D AndroidRuntime:E
 |---|---|---|---|
 | 1.1 | Launch from the app drawer | Opens without crashing; launcher icon is the blue slate | |
 | 1.2 | Look at the screen | Time and date shown, updating live | |
-| 1.3 | Look at the bottom | **Four** dots, first one highlighted | |
-| 1.4 | Swipe left | Moves to Data-Dense; second dot highlights | |
-| 1.5 | Swipe left twice more | Retro Newspaper, then QuantumEffect | |
+| 1.3 | Look at the bottom | **Three** dots, first one highlighted | |
+| 1.4 | Swipe left | Moves to QuantumEffect; second dot highlights | |
+| 1.5 | Swipe left once more | Cosmic | |
 | 1.6 | Swipe left again at the last mode | Nothing happens (no wrap-around) | |
 | 1.7 | Swipe right back to the first | Returns through the modes in reverse | |
-| 1.8 | Tap the 4th dot directly | Jumps straight to QuantumEffect | |
-| 1.9 | Look top-right of each mode | A **gear icon** on all four | |
+| 1.8 | Tap the 3rd dot directly | Jumps straight to Cosmic | |
+| 1.9 | Look top-right of each mode | A **gear icon** on all three | |
+| 1.12 | Swipe **vertically** in each mode | Three pages per mode; page titles match the mode | |
 | 1.10 | Tap the gear | Settings opens | |
 | 1.11 | Press system Back | Returns to the **same mode** you left | |
 
@@ -40,21 +46,21 @@ adb logcat -s QuantumSlateHttp:D AndroidRuntime:E
 
 | # | Action | Expected | Result |
 |---|---|---|---|
-| 2.1 | Scroll Settings | Sections: API Configuration, Spotify, Display, Updates, Mascot, Location | |
-| 2.2 | Enter your OpenWeatherMap key, save | Field retains the value | |
-| 2.3 | Enter your aviationstack key, save | Retains the value | |
+| 2.1 | Scroll Settings | Cards: Sources, weather, calendar, flights, news, Photo frame, now-playing, Cosmic insight, Galactic Wire pictures, Appearance, Display, Updates, About. Card wording changes per theme | |
+| 2.2 | Weather | **No key needed** — Open-Meteo. Confirm there is no key field | |
+| 2.3 | Enter your AeroDataBox (or aviationstack) key, save | Retains the value | |
 | 2.4 | Set **Location** to a city name (e.g. `Edinburgh`) | Retains the value | |
 | 2.5 | Back to dashboard | Weather widget populates **without a manual refresh** | |
 | 2.6 | Force-stop the app, relaunch, open Settings | Keys still there | |
 
-> A brand-new OpenWeatherMap key takes **up to 2 hours** to activate. Until then 2.5 fails
-> with an error — that is the provider, not the app.
+> Each source card reports what it last did and why a tier was skipped. If something is
+> empty, read that line before filing a bug.
 
 ## Step 3 — Weather
 
 | # | Action | Expected | Result |
 |---|---|---|---|
-| 3.1 | Minimalist mode | Temperature and conditions for your city | |
+| 3.1 | Quantum Daily → Weather & Almanac | Temperature, conditions and air quality for your city | |
 | 3.2 | Pull down from the top | Refresh spinner appears, then data refreshes | |
 | 3.3 | Enable airplane mode, pull to refresh | Cached data stays visible with a staleness indicator — **not** a blank widget | |
 | 3.4 | Disable airplane mode, refresh | Recovers | |
@@ -63,7 +69,7 @@ adb logcat -s QuantumSlateHttp:D AndroidRuntime:E
 
 | # | Action | Expected | Result |
 |---|---|---|---|
-| 4.1 | Minimalist mode | Calendar shows **Grant access** | |
+| 4.1 | Quantum Daily → Front Page | Calendar shows **Grant access** | |
 | 4.2 | Tap it | System permission dialog | |
 | 4.3 | Allow | Widget populates with upcoming events | |
 | 4.4 | Check the events | Colour stripe matches the source calendar; times correct | |
@@ -74,13 +80,13 @@ adb logcat -s QuantumSlateHttp:D AndroidRuntime:E
 
 | # | Action | Expected | Result |
 |---|---|---|---|
-| 5.1 | Data-Dense mode, find News | Shows an empty state with a **+** | |
+| 5.1 | Quantum Daily → Reading Room, find News | Shows an empty state with a **+** | |
 | 5.2 | Tap **+**, enter `http://example.com/feed` | Rejected: "Feed must use https://" | |
 | 5.3 | Enter `https://feeds.bbci.co.uk/news/rss.xml` | Accepted | |
 | 5.4 | Wait for refresh | Headlines appear | |
 | 5.5 | Tap **+** again, re-enter the same URL | Rejected as duplicate | |
 
-## Step 6 — Flights *(spends your monthly quota — 100 total)*
+## Step 6 — Flights *(spends your monthly quota — 100 on aviationstack, ~200 on AeroDataBox)*
 
 | # | Action | Expected | Result |
 |---|---|---|---|
@@ -91,40 +97,41 @@ adb logcat -s QuantumSlateHttp:D AndroidRuntime:E
 | 6.5 | QuantumEffect mode, TRANSIT panel | **API BUDGET** meter showing remaining requests | |
 | 6.6 | Add a third flight | Only the two most recent are tracked | |
 
-## Step 7 — Spotify
+## Step 7 — Now Playing
 
-*Requires the redirect URI registered per SETUP_GUIDE.md.*
+*No OAuth, no client ID, no registered app. Reads whatever media session is active, so any
+player works — Spotify, a podcast app, a radio stream.*
 
 | # | Action | Expected | Result |
 |---|---|---|---|
-| 7.1 | Settings → Spotify | **Connect** is disabled | |
-| 7.2 | Enter and save your Client ID | Connect becomes enabled | |
-| 7.3 | Tap **Connect** | Browser opens Spotify consent | |
-| 7.4 | Approve | Returns to the app; Settings shows **Connected** | |
-| 7.5 | Play something on Spotify, refresh | Now-playing shows track and artist | |
-| 7.6 | Tap **Disconnect** | Returns to "Not connected" | |
+| 7.1 | Settings → the now-playing card | Asks for **notification listener access** | |
+| 7.2 | Grant it in the system dialog | Card reports access granted | |
+| 7.3 | Play something in any app | Track, artist and artwork appear | |
+| 7.4 | Use the transport controls | Pause / next act on the playing app | |
+| 7.5 | Play from a *different* app | Switches to that session | |
+| 7.6 | Stop playback | Degrades to an idle state, not a blank panel | |
 
 ## Step 8 — Mascot (Quantum Boy)
 
 | # | Action | Expected | Result |
 |---|---|---|---|
-| 8.1 | Each of the four modes | Quantum Boy visible in all four | |
+| 8.1 | Each of the three modes | Quantum Boy visible in all three | |
 | 8.2 | Look closely | Clean edges — no cream halo or missing limbs | |
 | 8.3 | Watch for ~30 seconds | **Static** unless the mood changes — he should not loop constantly | |
-| 8.4 | Settings → Mascot → disable animations | Becomes fully static | |
-| 8.5 | Settings → Mascot | Reads "Quantum Boy"; no dead character picker | |
+| 8.4 | Settings → Appearance → disable mascot animation | Becomes fully static | |
+| 8.5 | Settings → Appearance | Reads "Quantum Boy"; no dead character picker | |
 
 ## Step 9 — Appearance
 
 | # | Action | Expected | Result |
 |---|---|---|---|
-| 9.1 | Retro mode masthead | Serif "The Daily Quantum" — **not** the system default font | |
+| 9.1 | Quantum Daily masthead | Serif masthead — **not** the system default font | |
 | 9.2 | Retro folio line | `VOL. I` / date / `PRICE 5¢` between rules | |
 | 9.3 | QuantumEffect mode | Near-black background, teal/gold accents, scanlines, corner ticks on panels | |
-| 9.4 | Settings → Display → Dark | First three modes switch to dark | |
-| 9.5 | Settings → Display → Light | They switch back | |
-| 9.6 | QuantumEffect under both | Stays dark either way (by design) | |
-| 9.7 | Settings → Default UI Mode → Retro; force-stop; relaunch | Opens **in Retro** | |
+| 9.4 | Settings → Appearance → Dark | Quantum Daily switches to dark | |
+| 9.5 | Settings → Appearance → Light | It switches back | |
+| 9.6 | QuantumEffect and Cosmic under both | Stay dark either way (by design) | |
+| 9.7 | Settings → default theme → Cosmic; force-stop; relaunch | Opens **in Cosmic** | |
 
 ## Step 10 — Widget configuration
 
@@ -161,7 +168,7 @@ adb logcat -s QuantumSlateHttp:D AndroidRuntime:E
 |---|---|---|---|
 | 13.1 | Enable TalkBack, swipe through a dashboard | Every icon announces a meaningful label | |
 | 13.2 | Focus the mascot | Announces mood, e.g. "Mascot is waving, everything looks good" | |
-| 13.3 | Focus the mode dots | Announces "Dashboard mode N of 4" | |
+| 13.3 | Focus the mode dots | Announces the mode and its position out of **three** | |
 | 13.4 | Android Settings → Display → Font size → largest | Text scales; nothing clipped or overlapping | |
 
 ## Step 14 — Performance *(the Bible §6 targets, unmeasured so far)*
@@ -185,10 +192,10 @@ adb shell dumpsys gfxinfo com.quantumslate.dashboard | grep -A3 "Janky frames"
 
 | # | Action | Expected | Result |
 |---|---|---|---|
-| 15.1 | Rotate the device in each mode | No crash; stays on the same mode | |
+| 15.1 | Rotate the device in each mode | No crash; stays on the same mode and page; two columns in landscape | |
 | 15.2 | Background 10 min, return | State intact | |
 | 15.3 | Airplane mode, cold launch | Opens with cached data; no crash | |
-| 15.4 | Clear app data, relaunch | Starts clean at Minimalist, prompts for keys again | |
+| 15.4 | Clear app data, relaunch | Starts clean at Quantum Daily, prompts for keys again | |
 
 ---
 
@@ -200,6 +207,28 @@ Known-not-implemented — please don't file these as bugs:
 
 - Mascot accessories (umbrella in rain, sunglasses in sun) — base art has no accessory layers
 - Only one mascot character — the spec asks for four
-- Certificate pinning — deliberately omitted; see progress.md
+- Certificate pinning — deliberately omitted; see docs/PROGRESS.md
 - Drag-and-drop widget reorder — up/down buttons instead, so it doesn't fight the swipe
-- Instrumented UI tests — deferred; they need a device to run
+- Minimalist and Data-Dense modes — retired 2026-08-28; the code is unreferenced
+
+---
+
+## Step 16 — Round 2 features
+
+*Added after the 2026-09-14 device round. Items 16.6–16.9 are the ones that round could
+**not** cover; they are the reason this section exists.*
+
+| # | Action | Expected | Result |
+|---|---|---|---|
+| 16.1 | Leave the screen untouched for the idle interval | Pages take turns on their own (burn-in protection) | |
+| 16.2 | Settings → Display → time-of-day themes, then wait past sunrise/noon/sunset while idle | Theme changes on its own; swiping keeps your choice until the next change | |
+| 16.3 | Set the dim hours to now | Dashboard dims; tapping brightens it for two minutes | |
+| 16.4 | Enable the night face, enter the dim hours | Dim clock and next alarm on black | |
+| 16.5 | Dock or charge the tablet with QuantumSlate set as screen saver | Dashboard (or the photo slideshow, if enabled) runs as the screen saver | |
+| 16.6 | **AeroDataBox:** paste a key in the flights card, track a flight | Gates, terminals and revised times | |
+| 16.7 | **Model-written text:** with a Gemini key or a local model, open Morning Edition and Galactic Wire | Says "Gemini" or "local model" instead of "offline" | |
+| 16.8 | **ComfyUI from the tablet:** start ComfyUI on the PC with `--listen`, enter `http://<PC address>:8188` in the Wire pictures card, press **Draw today's picture again** | Status line names the tier that drew it and why others were skipped | |
+| 16.9 | **Local model over plain HTTP** | Reaches it; the cleartext guard allows private ranges only | |
+| 16.10 | Device vitals panel | Battery, charging state and next alarm match the system | |
+| 16.11 | Cosmic → Sky | Zodiac wheel, moon phase and aspects render; no network needed | |
+| 16.12 | Photo frame, after granting photo access | Shows your photos, not a placeholder | |
