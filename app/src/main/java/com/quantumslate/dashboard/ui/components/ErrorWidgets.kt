@@ -1,6 +1,8 @@
 package com.quantumslate.dashboard.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Refresh
@@ -23,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -259,5 +263,63 @@ fun WidgetStateHandler(
                 }
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Carried over from EnhancedWidgets.kt when the pre-lens widget generation was deleted
+// (2026-12-06). These two were the only live declarations in that file: both of its call sites,
+// CalendarWidget and the newspaper's almanac, pass (lastUpdated, cacheLevel) and so resolve to
+// this overload rather than the CacheAgeDisplay one above.
+//
+// Two StaleDataIndicator overloads in one file is deliberate for now: it puts the duplication
+// somewhere it cannot be missed. They differ in appearance as well as signature - this one is a
+// coloured dot and a relative time, the other a warning row with an optional refresh - so
+// converging them changes what two widgets look like, which belongs in the pass that puts
+// non-content states through the lens, not in a deletion.
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+internal fun StaleDataIndicator(
+    lastUpdated: Long,
+    cacheLevel: CacheLevel,
+    textColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
+) {
+    val timeAgo = getHumanReadableTimeAgo(lastUpdated)
+    val indicatorColor = when (cacheLevel) {
+        CacheLevel.FRESH -> Color(0xFF4CAF50)
+        CacheLevel.STALE -> Color(0xFFFFB74D)
+        CacheLevel.EXPIRED -> Color(0xFFFF9800)
+        CacheLevel.VERY_OLD -> Color(0xFFF44336)
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(indicatorColor)
+        )
+
+        Text(
+            text = timeAgo,
+            style = MaterialTheme.typography.labelSmall,
+            color = textColor.copy(alpha = 0.7f)
+        )
+    }
+}
+
+private fun getHumanReadableTimeAgo(timestamp: Long): String {
+    val now = System.currentTimeMillis()
+    val diff = now - timestamp
+
+    return when {
+        diff < 60 * 1000 -> "Just now"
+        diff < 5 * 60 * 1000 -> "${diff / 60000}m ago"
+        diff < 60 * 60 * 1000 -> "${diff / 3600000}h ago"
+        else -> "${diff / 86400000}d ago"
     }
 }
