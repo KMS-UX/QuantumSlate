@@ -127,9 +127,14 @@ class OfflineGuaranteeTest {
 
     @Test
     fun `the two chains agree about what each policy allows`() = runBlocking {
-        // IllustrationChain gates on policy with its own `when` rather than calling
-        // InsightPolicy.allows, so the rule is written twice. They agree today; this fails if
-        // one is edited without the other, which is how "No AI" would come to mean two things.
+        // The rule used to be written twice, once per chain, and this test compared them. Since
+        // 2026-12-06 IllustrationChain calls InsightPolicy.allows through
+        // IllustrationTier.policyEquivalent, so there is one rule - and what this now pins is
+        // the correspondence itself, end to end through the real chain: that DEVICE answers to
+        // DETERMINISTIC and not to CLOUD, and that the chain honours the answer it is given.
+        // Repointing any equivalent in that enum still fails here, which is the point.
+        // Written out rather than read from policyEquivalent: a test that derives the mapping
+        // from the code it is checking asserts nothing about whether the mapping is right.
         val equivalent = mapOf(
             IllustrationTier.LOCAL to InsightTier.LOCAL,
             IllustrationTier.CLOUD to InsightTier.CLOUD,

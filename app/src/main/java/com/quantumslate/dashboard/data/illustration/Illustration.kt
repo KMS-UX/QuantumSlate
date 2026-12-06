@@ -1,12 +1,25 @@
 package com.quantumslate.dashboard.data.illustration
 
 import com.quantumslate.dashboard.data.insight.InsightPolicy
+import com.quantumslate.dashboard.data.insight.InsightTier
 
-/** Where a picture came from, shown under it. */
-enum class IllustrationTier(val label: String) {
-    LOCAL("Your PC"),
-    CLOUD("Gemini"),
-    DEVICE("On-device")
+/**
+ * Where a picture came from, shown under it.
+ *
+ * [policyEquivalent] is the writing tier this one answers to, and it is the whole reason the
+ * "No AI" setting means one thing rather than two. The chain used to gate on policy with its own
+ * `when` over these three names, so the rule existed twice in two files - agreeing, but only
+ * because nobody had edited one of them. Naming the correspondence here lets both chains call
+ * [InsightPolicy.allows], so there is one rule and this enum says how to reach it.
+ *
+ * The vocabularies genuinely differ - a picture's last resort is a pixel collage, a reading's is
+ * a template - which is why these are separate enums rather than one. It is the *policy
+ * question* that is shared, not the tiers.
+ */
+enum class IllustrationTier(val label: String, val policyEquivalent: InsightTier) {
+    LOCAL("Your PC", InsightTier.LOCAL),
+    CLOUD("Gemini", InsightTier.CLOUD),
+    DEVICE("On-device", InsightTier.DETERMINISTIC)
 }
 
 /** A picture to make. [scene] describes content only; each tier adds its own style wording. */
@@ -25,7 +38,8 @@ interface IllustrationProvider {
 /**
  * The illustration tiers, in order: the user's own image server, then Gemini (paid, only when the
  * user has opted in and is under their monthly cap), then a picture drawn on the device, which
- * always succeeds. Honours the same "AI" policy as the writing chain: "No AI" draws on-device only.
+ * always succeeds. Honours the same "AI" policy as the writing chain, by asking it the same
+ * question: "No AI" draws on-device only.
  */
 class IllustrationChain(
     private val providers: List<IllustrationProvider>,
@@ -37,12 +51,7 @@ class IllustrationChain(
         val policy = policySource()
         val skipped = mutableListOf<Pair<IllustrationTier, String>>()
         for (provider in providers.sortedBy { it.tier.ordinal }) {
-            val allowed = when (provider.tier) {
-                IllustrationTier.LOCAL -> policy == InsightPolicy.AUTO || policy == InsightPolicy.LOCAL_ONLY
-                IllustrationTier.CLOUD -> policy == InsightPolicy.AUTO || policy == InsightPolicy.CLOUD_ONLY
-                IllustrationTier.DEVICE -> true
-            }
-            if (!allowed) {
+            if (!policy.allows(provider.tier.policyEquivalent)) {
                 skipped += provider.tier to "Disabled in Settings"
                 continue
             }
