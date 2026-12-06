@@ -1,25 +1,14 @@
 package com.quantumslate.dashboard.data.remote
 
 import com.quantumslate.dashboard.domain.model.Weather
+import org.w3c.dom.Document
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Query
 import retrofit2.http.Url
-import org.w3c.dom.Document
 
-interface WeatherApiService {
-    @GET("data/2.5/weather")
-    suspend fun getCurrentWeather(
-        @Query("lat") lat: Double,
-        @Query("lon") lon: Double,
-        @Query("appid") apiKey: String,
-        @Query("units") units: String = "metric"
-    ): WeatherResponse
-
-    companion object {
-        const val BASE_URL = "https://api.openweathermap.org/"
-    }
-}
+// WeatherApiService (OpenWeatherMap) was removed 2026-09-14; weather comes from Open-Meteo
+// (data/remote/openmeteo).
 
 interface FlightApiService {
     companion object {
@@ -39,22 +28,6 @@ interface FlightApiService {
         @Query("iataCode") iataCode: String,
         @Query("key") apiKey: String
     ): TimetableResponse
-}
-
-interface SpotifyApiService {
-    companion object {
-        const val BASE_URL = "https://api.spotify.com/v1/"
-    }
-
-    @GET("me/player")
-    suspend fun getCurrentPlayback(
-        @Header("Authorization") token: String
-    ): SpotifyPlaybackResponse
-
-    @GET("me/player/currently-playing")
-    suspend fun getCurrentlyPlaying(
-        @Header("Authorization") token: String
-    ): SpotifyTrackResponse
 }
 
 interface RssApiService {
@@ -116,50 +89,3 @@ data class FlightEntry(
     val status: String?
 )
 
-// ==================== SPOTIFY MODELS ====================
-
-data class SpotifyPlaybackResponse(
-    val device: SpotifyDevice?,
-    val is_playing: Boolean,
-    val item: SpotifyItem?,
-    val progress_ms: Long,
-    val duration_ms: Long
-)
-
-data class SpotifyDevice(
-    val id: String,
-    val name: String,
-    val type: String,
-    val is_active: Boolean
-)
-
-data class SpotifyItem(
-    val id: String,
-    val name: String,
-    val artists: List<SpotifyArtist>,
-    val album: SpotifyAlbum,
-    val duration_ms: Long
-)
-
-data class SpotifyArtist(
-    val id: String,
-    val name: String
-)
-
-data class SpotifyAlbum(
-    val id: String,
-    val name: String,
-    val images: List<SpotifyImage>
-)
-
-data class SpotifyImage(
-    val url: String,
-    val height: Int,
-    val width: Int
-)
-
-data class SpotifyTrackResponse(
-    val is_playing: Boolean,
-    val item: SpotifyItem?,
-    val progress_ms: Long
-)
