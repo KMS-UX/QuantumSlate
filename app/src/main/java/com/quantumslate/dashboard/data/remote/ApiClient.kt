@@ -11,14 +11,13 @@ object ApiClient {
     private const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14) QuantumSlate/1.0 (+dashboard feed reader)"
 
-    private var weatherRetrofit: Retrofit? = null
     private var flightRetrofit: Retrofit? = null
-    private var spotifyRetrofit: Retrofit? = null
     private var rssRetrofit: Retrofit? = null
 
     private fun createOkHttpClient(): OkHttpClient {
         val logging = RedactingLogInterceptor(enabled = BuildConfig.DEBUG)
         return OkHttpClient.Builder()
+            .addInterceptor(LocalCleartextGuard())
             .addInterceptor(logging)
             // Many feed hosts (rss.app, Cloudflare-fronted sites, several news outlets)
             // reject requests with OkHttp's default User-Agent, or with none at all, and
@@ -37,17 +36,6 @@ object ApiClient {
             .build()
     }
 
-    fun getWeatherApiService(): WeatherApiService {
-        if (weatherRetrofit == null) {
-            weatherRetrofit = Retrofit.Builder()
-                .baseUrl(WeatherApiService.BASE_URL)
-                .client(createOkHttpClient())
-                .addConverterFactory(GsonConverterFactory.create())
-                .build()
-        }
-        return weatherRetrofit!!.create(WeatherApiService::class.java)
-    }
-
     fun getFlightApiService(baseUrl: String): FlightApiService {
         if (flightRetrofit == null || flightRetrofit?.baseUrl()?.toString() != baseUrl) {
             flightRetrofit = Retrofit.Builder()
@@ -59,23 +47,10 @@ object ApiClient {
         return flightRetrofit!!.create(FlightApiService::class.java)
     }
 
-    fun getSpotifyApiService(): SpotifyApiService {
-        if (spotifyRetrofit == null) {
-            spotifyRetrofit = Retrofit.Builder()
-                .baseUrl(SpotifyApiService.BASE_URL)
-                .client(createOkHttpClient())
-                .addConverterFactory(GsonConverterFactory.create())
-                .build()
-        }
-        return spotifyRetrofit!!.create(SpotifyApiService::class.java)
-    }
+    // getSpotifyApiService() was removed 2026-09-13 with the Spotify widget: Spotify no longer
+    // accepts app-scheme redirects, so its sign-in could not complete. Now Playing reads the
+    // device's media sessions instead (data/media).
 
-    fun getRssApiService(baseUrl: String): RssApiService {
-        rssRetrofit = Retrofit.Builder()
-            .baseUrl(baseUrl)
-            .client(createOkHttpClient())
-            .addConverterFactory(SimpleXmlConverterFactory.create())
-            .build()
-        return rssRetrofit!!.create(RssApiService::class.java)
-    }
+    // getRssApiService() was removed 2026-09-13: it used each feed URL as a Retrofit base
+    // address, which Retrofit rejects unless it ends in "/". Feeds go through FeedFetcher.
 }

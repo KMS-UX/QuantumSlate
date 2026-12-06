@@ -11,9 +11,7 @@ import androidx.core.app.NotificationCompat
 import com.quantumslate.dashboard.MainActivity
 import com.quantumslate.dashboard.R
 import com.quantumslate.dashboard.data.repository.FlightRepository
-import com.quantumslate.dashboard.data.repository.SpotifyRepository
 import com.quantumslate.dashboard.data.repository.WeatherLocationResolver
-import com.quantumslate.dashboard.notification.NotificationManager as QsNotificationManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +22,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import com.quantumslate.dashboard.notification.NotificationManager as QsNotificationManager
 
 /**
  * Foreground service backing Real-Time update mode (Bible §4).
@@ -40,7 +39,6 @@ import javax.inject.Inject
 class RealtimeSyncService : Service() {
 
     @Inject lateinit var weatherLocationResolver: WeatherLocationResolver
-    @Inject lateinit var spotifyRepository: SpotifyRepository
     @Inject lateinit var flightRepository: FlightRepository
 
     private val job = SupervisorJob()
@@ -49,6 +47,10 @@ class RealtimeSyncService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // The channel must exist before startForeground, or the system kills the process.
+        // The Application creates it on launch; repeating it here guards a service restarted
+        // by the system into a process where that has not happened yet.
+        QsNotificationManager(this).createNotificationChannels()
         startForeground(NOTIFICATION_ID, buildNotification())
         startPolling()
         // Restart if killed: the user explicitly asked for live data.
@@ -58,8 +60,7 @@ class RealtimeSyncService : Service() {
     private fun startPolling() {
         scope.launch {
             while (isActive) {
-                // Spotify moves fastest and is cheapest to poll (Bible §4: 30s when playing).
-                runCatching { spotifyRepository.fetchAndCachePlayback() }
+                // Now Playing needs no polling: media sessions push their changes.
                 runCatching { weatherLocationResolver.fetchForCurrentLocation() }
                 delay(POLL_INTERVAL_MS)
             }
@@ -81,6 +82,9 @@ class RealtimeSyncService : Service() {
             .setContentText("Updating every minute. This uses noticeably more battery.")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
+            // Android 12+ delays foreground-service notices by up to 10 seconds by default.
+            // This one is the battery-cost warning Bible §4 requires, so show it at once.
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(open)
             .build()
     }
@@ -94,12 +98,28 @@ class RealtimeSyncService : Service() {
         private const val NOTIFICATION_ID = 9100
         private val POLL_INTERVAL_MS = TimeUnit.MINUTES.toMillis(1)
 
-        fun start(context: Context) {
+        /**
+         * Starts the service, returning false instead of crashing when the system refuses.
+         *
+         * Android 12+ throws `ForegroundServiceStartNotAllowedException` when a foreground
+         * service is started while the app is in the background. The scheduler is only
+         * invoked from foreground UI today, but a thrown exception here would crash the app
+         * outright, so the refusal is contained rather than assumed impossible.
+         */
+        fun startIfAllowed(context: Context): Boolean {
             val intent = Intent(context, RealtimeSyncService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+                true
+            } catch (e: IllegalStateException) {
+                // ForegroundServiceStartNotAllowedException extends IllegalStateException.
+                false
+            } catch (e: SecurityException) {
+                false
             }
         }
 

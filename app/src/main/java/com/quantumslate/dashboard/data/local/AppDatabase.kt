@@ -15,7 +15,8 @@ import androidx.room.RoomDatabase
         SpotifyTrackEntity::class,
         MascotStateEntity::class
     ],
-    version = 3,
+    // 5: Open-Meteo forecast columns on weather (2026-09-14). Caches only; destructive migration.
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

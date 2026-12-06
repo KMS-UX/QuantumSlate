@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+ backup and device-transfer rules.
+
+    The encrypted credentials file is excluded from both. Its contents are sealed by a key in
+    the AndroidKeyStore that never leaves the device, so a restored copy can never be
+    decrypted - restoring it onto a reinstall produced an AEADBadTagException on every key
+    read (reproduced 2026-09-13). Excluding it means a reinstall simply starts without keys.
+
+    Everything else - ordinary preferences and the Room cache - may still be backed up.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="quantumslate_encrypted_prefs.xml" />
+        <exclude domain="sharedpref" path="quantumslate_credentials_fallback.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="quantumslate_encrypted_prefs.xml" />
+        <exclude domain="sharedpref" path="quantumslate_credentials_fallback.xml" />
+    </device-transfer>
+</data-extraction-rules>

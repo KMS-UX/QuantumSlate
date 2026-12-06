@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and below. Same rationale as data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="quantumslate_encrypted_prefs.xml" />
+    <exclude domain="sharedpref" path="quantumslate_credentials_fallback.xml" />
+</full-backup-content>

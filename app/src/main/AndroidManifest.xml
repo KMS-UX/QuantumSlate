@@ -21,9 +21,22 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+        Android 11+ hides other apps by default. Now Playing names the app that is playing and
+        opens it on tap, which needs to see launchable apps — music and radio players among them.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".QuantumSlateApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -65,20 +78,38 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Spotify OAuth redirect target; scheme must match SpotifyAuth.REDIRECT_URI -->
-        <activity
-            android:name=".data.remote.spotify.SpotifyRedirectActivity"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+        <!--
+            Now Playing. Android lists other apps' media sessions only to an app holding an
+            enabled notification listener; this service is that listener and reads nothing else.
+            The system binds it once the user grants "Notification access".
+        -->
+        <service
+            android:name=".data.media.MediaNotificationListener"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="quantumslate" android:host="spotify-callback" />
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
-        </activity>
+        </service>
+
+        <!--
+            Screen saver: Android's Display → Screen saver lists QuantumSlate, and starts it while
+            docked or charging. Only the system may bind it.
+        -->
+        <service
+            android:name=".screensaver.DashboardDreamService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.dream"
+                android:resource="@xml/dream_info" />
+        </service>
 
         <!-- Time & Weather Home Screen Widget -->
         <receiver

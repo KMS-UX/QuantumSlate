@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The dashboard already shows the time, weather and more, so the system's own clock and
+    "complications" overlay is turned off rather than drawn on top of it (Android 13+).
+-->
+<dream xmlns:android="http://schemas.android.com/apk/res/android"
+    android:showClockAndComplications="false" />

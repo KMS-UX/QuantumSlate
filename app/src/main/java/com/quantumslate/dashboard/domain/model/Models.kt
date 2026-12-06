@@ -9,7 +9,54 @@ data class Weather(
     val timestamp: Long,
     val iconUrl: String? = null,
     val humidity: Int = 0,
-    val windSpeed: Double = 0.0
+    val windSpeed: Double = 0.0,
+    /** Percentage of sky covered, 0-100. Drives the cosmic mode's observing conditions. */
+    val cloudCoverPercent: Int = 0,
+    val sunrise: Long? = null,
+    val sunset: Long? = null,
+    // ---- Open-Meteo (2026-09-14) ----
+    /** WMO weather interpretation code; [condition] is its description. */
+    val weatherCode: Int? = null,
+    val isDay: Boolean = true,
+    /** "Feels like". */
+    val apparentTemperature: Double? = null,
+    /** Highest chance of precipitation today, 0–100. */
+    val rainChanceToday: Int? = null,
+    val uvIndexMax: Double? = null,
+    /** The next 24 hours, starting with the current hour. */
+    val hourly: List<HourlyForecast> = emptyList(),
+    /** Today first, then the following days. */
+    val daily: List<DailyForecast> = emptyList(),
+    val airQuality: AirQuality? = null
+)
+
+data class HourlyForecast(
+    val time: Long,
+    val temperature: Double,
+    val rainChance: Int?,
+    val weatherCode: Int,
+    val isDay: Boolean
+)
+
+data class DailyForecast(
+    /** Local midnight of the day, epoch millis. */
+    val date: Long,
+    val weatherCode: Int,
+    val high: Double,
+    val low: Double,
+    val rainChance: Int?,
+    val uvIndexMax: Double?,
+    val sunrise: Long?,
+    val sunset: Long?
+)
+
+data class AirQuality(
+    /** European Air Quality Index (0 = clean; above 100 extremely poor). */
+    val europeanAqi: Int?,
+    val usAqi: Int?,
+    /** Fine particles, µg/m³. */
+    val pm25: Double?,
+    val pm10: Double?
 )
 
 data class CalendarEvent(

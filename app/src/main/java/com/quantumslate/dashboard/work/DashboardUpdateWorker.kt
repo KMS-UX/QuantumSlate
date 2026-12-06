@@ -9,7 +9,6 @@ import com.quantumslate.dashboard.data.local.PreferencesManager
 import com.quantumslate.dashboard.data.repository.FlightRepository
 import com.quantumslate.dashboard.data.repository.MascotRepository
 import com.quantumslate.dashboard.data.repository.NewsRepository
-import com.quantumslate.dashboard.data.repository.SpotifyRepository
 import com.quantumslate.dashboard.data.repository.WeatherLocationResolver
 import com.quantumslate.dashboard.data.repository.WeatherRepository
 import dagger.assisted.Assisted
@@ -27,7 +26,6 @@ class DashboardUpdateWorker @AssistedInject constructor(
     private val weatherRepository: WeatherRepository,
     private val newsRepository: NewsRepository,
     private val flightRepository: FlightRepository,
-    private val spotifyRepository: SpotifyRepository,
     private val mascotRepository: MascotRepository,
     private val preferencesManager: PreferencesManager,
     private val cacheExpiry: CacheExpiry,
@@ -48,9 +46,8 @@ class DashboardUpdateWorker @AssistedInject constructor(
             // Fetch flight status for tracked flights
             fetchFlightStatus()
             
-            // Fetch Spotify playback status
-            fetchSpotifyStatus()
-            
+            // Now Playing is pushed by the system's media sessions; there is nothing to fetch.
+
             // Update mascot mood based on all data
             updateMascotMood()
             
@@ -99,22 +96,11 @@ class DashboardUpdateWorker @AssistedInject constructor(
             val trackedFlights = preferencesManager.getTrackedFlights()
             if (!trackedFlights.isNullOrEmpty()) {
                 trackedFlights.forEach { flightNumber ->
-                    flightRepository.fetchAndCacheFlightStatus(flightNumber.trim())
+                    flightRepository.fetchAndCacheFlightStatus(flightNumber.trim(), trigger = "background update")
                 }
             }
         } catch (e: Exception) {
             // Silently fail
-        }
-    }
-
-    private suspend fun fetchSpotifyStatus() {
-        try {
-            val spotifyEnabled = preferencesManager.isSpotifyEnabled()
-            if (spotifyEnabled) {
-                spotifyRepository.fetchAndCachePlayback()
-            }
-        } catch (e: Exception) {
-            // Silently fail - Spotify may not be authenticated
         }
     }
 

@@ -6,17 +6,16 @@ import com.quantumslate.dashboard.data.local.FlightDao
 import com.quantumslate.dashboard.data.local.MascotStateDao
 import com.quantumslate.dashboard.data.local.NewsDao
 import com.quantumslate.dashboard.data.local.PreferencesManager
-import com.quantumslate.dashboard.data.local.SpotifyDao
 import com.quantumslate.dashboard.data.local.WeatherDao
+import com.quantumslate.dashboard.data.media.NowPlayingRepository
 import com.quantumslate.dashboard.data.remote.flight.AviationStackDataSource
 import com.quantumslate.dashboard.data.remote.flight.FlightDataSource
 import com.quantumslate.dashboard.data.remote.flight.FlightRequestBudget
-import com.quantumslate.dashboard.data.remote.spotify.SpotifyAuthManager
+import com.quantumslate.dashboard.data.remote.flight.SelectedFlightDataSource
 import com.quantumslate.dashboard.data.repository.CalendarRepository
 import com.quantumslate.dashboard.data.repository.FlightRepository
 import com.quantumslate.dashboard.data.repository.MascotRepository
 import com.quantumslate.dashboard.data.repository.NewsRepository
-import com.quantumslate.dashboard.data.repository.SpotifyRepository
 import com.quantumslate.dashboard.data.repository.WeatherRepository
 import dagger.Module
 import dagger.Provides
@@ -74,8 +73,8 @@ object RepositoryModule {
     @Provides
     @Singleton
     fun provideFlightDataSource(
-        aviationStack: AviationStackDataSource
-    ): FlightDataSource = aviationStack
+        selected: SelectedFlightDataSource
+    ): FlightDataSource = selected
 
     @Provides
     @Singleton
@@ -90,23 +89,13 @@ object RepositoryModule {
 
     @Provides
     @Singleton
-    fun provideSpotifyRepository(
-        spotifyDao: SpotifyDao,
-        preferencesManager: PreferencesManager,
-        spotifyAuthManager: SpotifyAuthManager
-    ): SpotifyRepository {
-        return SpotifyRepository(spotifyDao, preferencesManager, spotifyAuthManager)
-    }
-
-    @Provides
-    @Singleton
     fun provideMascotRepository(
         mascotDao: MascotStateDao,
         preferencesManager: PreferencesManager,
         weatherRepository: WeatherRepository,
         flightRepository: FlightRepository,
-        spotifyRepository: SpotifyRepository
+        nowPlayingRepository: NowPlayingRepository
     ): MascotRepository {
-        return MascotRepository(mascotDao, preferencesManager, weatherRepository, flightRepository, spotifyRepository)
+        return MascotRepository(mascotDao, preferencesManager, weatherRepository, flightRepository, nowPlayingRepository)
     }
 }

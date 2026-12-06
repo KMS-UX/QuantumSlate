@@ -1,16 +1,17 @@
 package com.quantumslate.dashboard.di
 
+import com.quantumslate.dashboard.BuildConfig
+import com.quantumslate.dashboard.data.remote.LocalCleartextGuard
+import com.quantumslate.dashboard.data.remote.RedactingLogInterceptor
+import com.quantumslate.dashboard.data.remote.flight.AviationStackApiService
+import com.quantumslate.dashboard.data.remote.flight.FlightRequestCounter
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import com.quantumslate.dashboard.data.remote.RedactingLogInterceptor
-import com.quantumslate.dashboard.data.remote.flight.AviationStackApiService
-import com.quantumslate.dashboard.data.remote.flight.FlightRequestCounter
-import javax.inject.Qualifier
 import okhttp3.OkHttpClient
-import com.quantumslate.dashboard.BuildConfig
 import java.util.concurrent.TimeUnit
+import javax.inject.Qualifier
 import javax.inject.Singleton
 
 @Module
@@ -23,6 +24,7 @@ object NetworkModule {
         val logging = RedactingLogInterceptor(enabled = BuildConfig.DEBUG)
 
         return OkHttpClient.Builder()
+            .addInterceptor(LocalCleartextGuard())
             .addInterceptor(logging)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -41,6 +43,7 @@ object NetworkModule {
         val logging = RedactingLogInterceptor(enabled = BuildConfig.DEBUG)
 
         return OkHttpClient.Builder()
+            .addInterceptor(LocalCleartextGuard())
             .addInterceptor(logging)
             // Count actual calls, not intended ones.
             .addInterceptor(counter)

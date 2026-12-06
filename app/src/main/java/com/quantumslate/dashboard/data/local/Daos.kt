@@ -42,10 +42,11 @@ interface CalendarDao {
 
 @Dao
 interface NewsDao {
-    @Query("SELECT * FROM news_article ORDER BY pubDate DESC LIMIT 10")
+    // Enough for the reading list; the dashboard widgets show only the first few.
+    @Query("SELECT * FROM news_article ORDER BY pubDate DESC LIMIT 60")
     fun getNewsArticles(): Flow<List<NewsArticleEntity>>
 
-    @Query("SELECT * FROM news_article ORDER BY pubDate DESC LIMIT 10")
+    @Query("SELECT * FROM news_article ORDER BY pubDate DESC LIMIT 60")
     suspend fun getNewsArticlesOnce(): List<NewsArticleEntity>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)

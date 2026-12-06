@@ -14,7 +14,20 @@ data class WeatherEntity(
     val timestamp: Long,
     val iconUrl: String? = null,
     val humidity: Int = 0,
-    val windSpeed: Double = 0.0
+    val windSpeed: Double = 0.0,
+    val cloudCoverPercent: Int = 0,
+    val sunrise: Long? = null,
+    val sunset: Long? = null,
+    // Open-Meteo (2026-09-14). The forecast lists are a single cached reading, so they are stored
+    // as JSON alongside it rather than in tables of their own.
+    val weatherCode: Int? = null,
+    val isDay: Boolean = true,
+    val apparentTemperature: Double? = null,
+    val rainChanceToday: Int? = null,
+    val uvIndexMax: Double? = null,
+    val hourlyJson: String? = null,
+    val dailyJson: String? = null,
+    val airQualityJson: String? = null
 )
 
 @Entity(tableName = "calendar_event")
