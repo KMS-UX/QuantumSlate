@@ -76,4 +76,20 @@ object FlightPollingPolicy {
         val arrival = flight.scheduledArrival.takeIf { it > 0L } ?: return false
         return now > arrival + ARRIVAL_GRACE_MS
     }
+
+    /**
+     * How long to wait before automatically retrying a flight whose last lookup failed.
+     *
+     * A failed lookup caches nothing, and [shouldPoll] treats an uncached flight as "never
+     * fetched" — so without this, a flight number the provider does not know, or a rejected
+     * key, was retried on every refresh and every background tick, spending quota each time
+     * for an answer that could not change. Explicit refreshes still go through.
+     */
+    fun retryDelayAfter(failure: Throwable): Long = when (failure) {
+        // The provider has no record, or the key is wrong: minutes will not change that.
+        is FlightNotFound, is FlightAuthFailed -> TimeUnit.HOURS.toMillis(6)
+        is FlightQuotaExhausted -> TimeUnit.HOURS.toMillis(12)
+        // Network trouble and the like: worth another try soon.
+        else -> TimeUnit.MINUTES.toMillis(15)
+    }
 }

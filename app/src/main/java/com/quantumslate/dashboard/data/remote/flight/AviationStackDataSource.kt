@@ -51,6 +51,10 @@ class AviationStackDataSource @Inject constructor(
                         "invalid_access_key", "missing_access_key", "inactive_user" ->
                             FlightAuthFailed(message)
                         "usage_limit_reached" -> FlightQuotaExhausted(message)
+                        // If a plan ever loses HTTPS again, say so plainly instead of silently
+                        // falling back to sending the key in clear text.
+                        "https_access_restricted" ->
+                            FlightAuthFailed("This aviationstack plan does not allow HTTPS. Upgrade the plan or switch provider.")
                         else -> Exception(message)
                     }
                 )

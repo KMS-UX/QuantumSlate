@@ -5,11 +5,11 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 
 /**
- * aviationstack `GET /v1/flights`.
+ * aviationstack `GET /v1/flights`, over HTTPS.
  *
- * Note the base URL is **http**, not https: aviationstack gates HTTPS behind its paid plans,
- * so the free tier cannot be reached over TLS. See `network_security_config.xml`, which
- * permits cleartext for this host only.
+ * Until 2026-09 this was plain http, because aviationstack reserved HTTPS for paid plans and the
+ * access key travelled in clear text. Its pricing now lists HTTPS on the free plan, and the
+ * endpoint answers over TLS, so the cleartext exception was removed.
  */
 interface AviationStackApiService {
 
@@ -21,7 +21,7 @@ interface AviationStackApiService {
     ): AviationStackResponse
 
     companion object {
-        const val BASE_URL = "http://api.aviationstack.com/"
+        const val BASE_URL = "https://api.aviationstack.com/"
         const val HOST = "api.aviationstack.com"
     }
 }

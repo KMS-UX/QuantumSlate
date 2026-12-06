@@ -18,8 +18,9 @@ class FlightRequestCounter @Inject constructor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (request.url.host == AviationStackApiService.HOST) {
-            budget.record()
+        when (request.url.host) {
+            AviationStackApiService.HOST -> budget.record("aviationstack")
+            in AeroDataBoxDataSource.HOSTS -> budget.record(AeroDataBoxDataSource.ID)
         }
         return chain.proceed(request)
     }
