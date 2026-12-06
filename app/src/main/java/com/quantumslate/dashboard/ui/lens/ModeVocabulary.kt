@@ -135,8 +135,47 @@ data class ModeVocabulary(
             showSiderealTime = true
         )
 
+        /**
+         * The QuantumEffect HUD.
+         *
+         * These strings were previously written inline in `QuantumEffectDashboard` - "NO
+         * VESSELS TRACKED" lived in the flight panel, "NO INCOMING TRANSMISSIONS" in the comms
+         * panel - so the mode's voice was spread across widget bodies and could not be changed
+         * in one place. Like [Cosmic], every string renames and none reinterprets.
+         */
+        val QuantumEffect = Default.copy(
+            mode = PreferencesManager.UiMode.QUANTUM_EFFECT,
+            time = WidgetVocabulary("Chrono", "—"),
+            weather = WidgetVocabulary(
+                title = "Atmos",
+                emptyMessage = "NO ATMOSPHERIC SIGNAL · SET A CITY OR ALLOW LOCATION",
+                addActionLabel = "OPEN SETTINGS"
+            ),
+            calendar = WidgetVocabulary(
+                title = "Mission Log",
+                emptyMessage = "NO OBJECTIVES IN RANGE"
+            ),
+            news = WidgetVocabulary(
+                title = "Comms",
+                emptyMessage = "NO INCOMING TRANSMISSIONS",
+                addActionLabel = "ADD A CHANNEL"
+            ),
+            flights = WidgetVocabulary(
+                title = "Transit",
+                emptyMessage = "NO VESSELS TRACKED",
+                addActionLabel = "TRACK A VESSEL"
+            ),
+            spotify = WidgetVocabulary(
+                title = "Audio",
+                emptyMessage = "SIGNAL SILENT"
+            ),
+            departureLabel = "DEPART",
+            arrivalLabel = "ARRIVE"
+        )
+
         fun forMode(mode: PreferencesManager.UiMode): ModeVocabulary = when (mode) {
             PreferencesManager.UiMode.COSMIC -> Cosmic
+            PreferencesManager.UiMode.QUANTUM_EFFECT -> QuantumEffect
             else -> Default.copy(mode = mode)
         }
     }

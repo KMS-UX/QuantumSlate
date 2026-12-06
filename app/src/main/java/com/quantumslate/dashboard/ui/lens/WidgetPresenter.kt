@@ -51,6 +51,9 @@ object WidgetPresenter {
                 humidity = weather.humidity,
                 windSpeed = weather.windSpeed,
                 iconUrl = weather.iconUrl,
+                cloudCoverPercent = weather.cloudCoverPercent,
+                sunrise = weather.sunrise,
+                sunset = weather.sunset,
                 observing = if (vocabulary.showObservingConditions) {
                     observingConditions(
                         cloudCoverPercent = weather.cloudCoverPercent,

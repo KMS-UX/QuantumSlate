@@ -45,6 +45,7 @@ import com.quantumslate.dashboard.domain.day.EntryStatus
 import com.quantumslate.dashboard.domain.day.TimelineEntry
 import com.quantumslate.dashboard.ui.dashboardViewModel
 import com.quantumslate.dashboard.ui.lens.ModeVocabulary
+import com.quantumslate.dashboard.ui.lens.WidgetFrame
 import com.quantumslate.dashboard.ui.lens.WidgetPresentation
 import com.quantumslate.dashboard.ui.lens.WidgetPresenter
 import com.quantumslate.dashboard.ui.news.LocalNewsReader
@@ -86,27 +87,38 @@ fun RetroNewspaperDashboard(
                 if (granted) dashboardViewModel.onCalendarPermissionGranted()
             }
             val layout = uiState.widgetLayout
+            val vocabulary = ModeVocabulary.forMode(PreferencesManager.UiMode.QUANTUM_DAILY)
+            val refreshWeather = { dashboardViewModel.refreshWidget(DashboardWidget.WEATHER) }
+            val refreshCalendar = { dashboardViewModel.refreshWidget(DashboardWidget.CALENDAR) }
+            val refreshFlights = { dashboardViewModel.refreshWidget(DashboardWidget.FLIGHTS) }
+            val refreshNews = { dashboardViewModel.refreshWidget(DashboardWidget.NEWS) }
 
             val pages = listOf(
                 page("Front Page") {
                     full { NewspaperEdition(uiState) }
                     left { TimeBox() }
-                    if (layout.isEnabled(DashboardWidget.WEATHER)) left { WeatherBox(uiState, detailed = false) }
+                    if (layout.isEnabled(DashboardWidget.WEATHER)) left {
+                        WeatherBox(uiState, vocabulary, detailed = false, onRetry = refreshWeather, onOpenSettings = onNavigateToSettings)
+                    }
                     if (layout.isEnabled(DashboardWidget.MASCOT)) right { MascotBox(uiState) }
                     if (layout.isEnabled(DashboardWidget.CALENDAR)) right {
-                        SocialCalendar(uiState, compact = true, onGrant = requestCalendarPermission)
+                        SocialCalendar(uiState, vocabulary, compact = true, onGrant = requestCalendarPermission, onRetry = refreshCalendar)
                     }
                     if (layout.isEnabled(DashboardWidget.NEWS)) full {
-                        Headlines(uiState, limit = 3, onRefresh = { dashboardViewModel.refreshWidget(DashboardWidget.NEWS) })
+                        Headlines(uiState, vocabulary, limit = 3, onRefresh = refreshNews, onOpenSettings = onNavigateToSettings)
                     }
                 },
                 page("Weather & Almanac") {
-                    if (layout.isEnabled(DashboardWidget.WEATHER)) left { WeatherBox(uiState, detailed = true) }
+                    if (layout.isEnabled(DashboardWidget.WEATHER)) left {
+                        WeatherBox(uiState, vocabulary, detailed = true, onRetry = refreshWeather, onOpenSettings = onNavigateToSettings)
+                    }
                     left { NewspaperDeviceReport() }
                     if (layout.isEnabled(DashboardWidget.CALENDAR)) right {
-                        SocialCalendar(uiState, compact = false, onGrant = requestCalendarPermission)
+                        SocialCalendar(uiState, vocabulary, compact = false, onGrant = requestCalendarPermission, onRetry = refreshCalendar)
                     }
-                    if (layout.isEnabled(DashboardWidget.FLIGHTS)) right { ArrivalsAndDepartures(uiState) }
+                    if (layout.isEnabled(DashboardWidget.FLIGHTS)) right {
+                        ArrivalsAndDepartures(uiState, vocabulary, onRetry = refreshFlights)
+                    }
                 },
                 page("Reading Room") {
                     full {
@@ -120,9 +132,9 @@ fun RetroNewspaperDashboard(
                         })
                     }
                     if (layout.isEnabled(DashboardWidget.NEWS)) full {
-                        Headlines(uiState, limit = 6, onRefresh = { dashboardViewModel.refreshWidget(DashboardWidget.NEWS) })
+                        Headlines(uiState, vocabulary, limit = 6, onRefresh = refreshNews, onOpenSettings = onNavigateToSettings)
                     }
-                    full { WirelessColumn(onNavigateToSettings = onNavigateToSettings) }
+                    full { WirelessColumn(vocabulary, onNavigateToSettings = onNavigateToSettings) }
                 }
             )
 
@@ -285,26 +297,38 @@ private fun TimeBox() {
 }
 
 @Composable
-private fun WeatherBox(uiState: DashboardUiState, detailed: Boolean) {
+private fun WeatherBox(
+    uiState: DashboardUiState,
+    vocabulary: ModeVocabulary,
+    detailed: Boolean,
+    onRetry: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val heading = if (detailed) "Weather & Almanac" else "Weather Forecast"
     PaperBox {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = if (detailed) "Weather & Almanac" else "Weather Forecast",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            // No early return here: returning from inside an inline layout lambda corrupted
-            // the composition (SlotTable ArrayIndexOutOfBounds) on this Compose compiler.
-            val weather = uiState.weather
-            val ink = MaterialTheme.colorScheme.onSurface
-            if (weather == null) {
+        val ink = MaterialTheme.colorScheme.onSurface
+        // The lens decides loading / empty / failed / permission-blocked and whether the
+        // reading on show is stale. Before this, a null reading printed `weatherError ?: "Forecast
+        // unavailable"`, which told the reader "unavailable" while a fetch was still in flight and
+        // said nothing at all when the real problem was location access being off.
+        WidgetFrame(
+            presentation = WidgetPresenter.weather(uiState, vocabulary),
+            title = heading,
+            onRetry = onRetry,
+            onAction = onOpenSettings,
+            header = {
                 Text(
-                    text = uiState.weatherError ?: "Forecast unavailable",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.copy(alpha = 0.5f)
+                    text = heading,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = ink
                 )
-            } else {
+            }
+        ) { weather ->
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(top = 4.dp)
+            ) {
                 Text(
                     text = "${weather.temperature.roundToInt()}°C — ${weather.condition}",
                     style = if (detailed) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.bodyLarge,
@@ -330,13 +354,15 @@ private fun WeatherBox(uiState: DashboardUiState, detailed: Boolean) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = ink.copy(alpha = 0.85f)
                     )
-                    weather.airQuality?.europeanAqi?.let { aqi ->
-                        Text(
-                            text = "The air is ${WeatherCodes.airQualityLabel(aqi).lowercase()} (index $aqi" +
-                                (weather.airQuality?.pm25?.let { ", fine particles ${"%.1f".format(it)} µg/m³" } ?: "") + ").",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = ink.copy(alpha = 0.85f)
-                        )
+                    weather.airQuality?.let { air ->
+                        air.europeanAqi?.let { aqi ->
+                            Text(
+                                text = "The air is ${WeatherCodes.airQualityLabel(aqi).lowercase()} (index $aqi" +
+                                    (air.pm25?.let { ", fine particles ${"%.1f".format(it)} µg/m³" } ?: "") + ").",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ink.copy(alpha = 0.85f)
+                            )
+                        }
                     }
                     if (weather.hourly.isNotEmpty()) {
                         Divider(thickness = 1.dp, color = ink.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 4.dp))
@@ -397,35 +423,49 @@ private fun MascotBox(uiState: DashboardUiState) {
  * tomorrow in running order. [compact] keeps only the next engagement and a few after it.
  */
 @Composable
-private fun SocialCalendar(uiState: DashboardUiState, compact: Boolean, onGrant: () -> Unit) {
+private fun SocialCalendar(
+    uiState: DashboardUiState,
+    vocabulary: ModeVocabulary,
+    compact: Boolean,
+    onGrant: () -> Unit,
+    onRetry: () -> Unit
+) {
     val now = rememberNow()
     val timeline = rememberTimeline(uiState.calendarEvents, now)
     val ink = MaterialTheme.colorScheme.onSurface
     PaperBox {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = "Social Calendar",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = ink
-            )
-            when {
-                uiState.calendarPermissionMissing -> {
-                    Text("Calendar access required", style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.6f))
-                    Text(
-                        text = "Tap to grant",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { onGrant() }
-                    )
-                }
-                timeline.today.isEmpty() && timeline.tomorrow.isEmpty() -> Text(
-                    text = "Nothing on the calendar today or tomorrow.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.copy(alpha = 0.5f)
+        WidgetFrame(
+            presentation = WidgetPresenter.calendar(uiState, vocabulary),
+            title = "Social Calendar",
+            modifier = Modifier.fillMaxWidth(),
+            onRetry = onRetry,
+            onAction = onGrant,
+            header = {
+                Text(
+                    text = "Social Calendar",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = ink
                 )
-                else -> {
+            }
+        ) { _ ->
+            // The presenter settles permission, loading, failure and "no events at all"; the
+            // timeline needs every cached event, not the presenter's truncated list, so it reads
+            // uiState directly - as the cosmic mode's Transits does.
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+            ) {
+                if (timeline.today.isEmpty() && timeline.tomorrow.isEmpty()) {
+                    // Events exist, but none of them fall today or tomorrow.
+                    Text(
+                        text = "Nothing on the calendar today or tomorrow.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ink.copy(alpha = 0.5f)
+                    )
+                } else {
                     timeline.focus?.let { next ->
                         Text(
                             text = (if (next.status == EntryStatus.NOW) "Now: " else "Next: ") + next.title,
@@ -488,36 +528,49 @@ private fun TimelineLine(entry: TimelineEntry, ink: androidx.compose.ui.graphics
 }
 
 @Composable
-private fun ArrivalsAndDepartures(uiState: DashboardUiState) {
+private fun ArrivalsAndDepartures(
+    uiState: DashboardUiState,
+    vocabulary: ModeVocabulary,
+    onRetry: () -> Unit
+) {
     PaperBox {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = "Arrivals & Departures",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (uiState.flights.isEmpty()) {
+        val ink = MaterialTheme.colorScheme.onSurface
+        WidgetFrame(
+            presentation = WidgetPresenter.flights(uiState, vocabulary),
+            title = "Arrivals & Departures",
+            onRetry = onRetry,
+            header = {
                 Text(
-                    text = uiState.flightsError ?: "No flights on the board. Track one in Settings.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    text = "Arrivals & Departures",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = ink
                 )
-            } else {
-                val clock = SimpleDateFormat("HH:mm", Locale.getDefault())
-                uiState.flights.forEach { f ->
+            }
+        ) { flights ->
+            val clock = SimpleDateFormat("HH:mm", Locale.getDefault())
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(top = 4.dp)
+            ) {
+                flights.forEach { flight ->
                     Text(
-                        text = "${f.flightNumber}: ${f.departureAirport} to ${f.arrivalAirport} — ${f.status}",
+                        text = "${flight.flightNumber}: ${flight.departureAirport} to " +
+                            "${flight.arrivalAirport} — ${flight.status}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = ink
                     )
-                    if (f.scheduledDeparture > 0) {
+                    if (flight.scheduledDeparture > 0) {
                         Text(
-                            text = "Departs ${clock.format(Date(f.scheduledDeparture))}" +
-                                if (f.scheduledArrival > 0) ", arrives ${clock.format(Date(f.scheduledArrival))}" else "",
+                            text = "${flight.departureLabel} ${clock.format(Date(flight.scheduledDeparture))}" +
+                                if (flight.scheduledArrival > 0) {
+                                    ", ${flight.arrivalLabel.lowercase()} ${clock.format(Date(flight.scheduledArrival))}"
+                                } else {
+                                    ""
+                                },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            color = ink.copy(alpha = 0.6f)
                         )
                     }
                 }
@@ -527,71 +580,71 @@ private fun ArrivalsAndDepartures(uiState: DashboardUiState) {
 }
 
 @Composable
-private fun Headlines(uiState: DashboardUiState, limit: Int, onRefresh: () -> Unit) {
+private fun Headlines(
+    uiState: DashboardUiState,
+    vocabulary: ModeVocabulary,
+    limit: Int,
+    onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
     Column {
         Divider(thickness = 1.dp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f))
         Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Latest Headlines",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                uiState.newsLastUpdated?.let { updated ->
-                    StaleDataIndicator(
-                        lastUpdated = updated,
-                        cacheLevel = cacheLevelFor(updated, 2 * 60 * 60 * 1000)
+        // The page decides how many headlines it has room for, so the limit overrides the
+        // mode's default rather than the widget re-truncating a list the presenter already cut.
+        WidgetFrame(
+            presentation = WidgetPresenter.news(uiState, vocabulary.copy(newsLimit = limit)),
+            title = "Latest Headlines",
+            onRetry = onRefresh,
+            onAction = onOpenSettings,
+            header = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Latest Headlines",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
-                }
-                IconButton(onClick = onRefresh) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh News",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        uiState.newsLastUpdated?.let { updated ->
+                            StaleDataIndicator(
+                                lastUpdated = updated,
+                                cacheLevel = cacheLevelFor(updated, 2 * 60 * 60 * 1000)
+                            )
+                        }
+                        IconButton(onClick = onRefresh) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Refresh News",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
             }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        when {
-            uiState.isNewsLoading && uiState.newsArticles.isEmpty() -> Text(
-                text = "Loading headlines...",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
-            )
-            uiState.newsError != null && uiState.newsArticles.isEmpty() -> Text(
-                text = "News unavailable: ${uiState.newsError}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
-            )
-            uiState.newsArticles.isEmpty() -> Text(
-                text = "No headlines available. Add RSS feeds in settings.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
-            )
-            else -> {
+        ) { headlines ->
+            Column(modifier = Modifier.padding(top = 8.dp)) {
                 val reader = LocalNewsReader.current
-                uiState.newsArticles.take(limit).forEach { article ->
+                headlines.forEach { headline ->
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = reader != null) { reader?.openArticle(article) }
+                            .clickable(enabled = reader != null) {
+                                uiState.newsArticles.firstOrNull { it.guid == headline.guid }
+                                    ?.let { reader?.openArticle(it) }
+                            }
                             .padding(vertical = 4.dp)
                     ) {
                         Text(
-                            text = "• ${article.title}",
+                            text = "• ${headline.title}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 2
@@ -601,12 +654,12 @@ private fun Headlines(uiState: DashboardUiState, limit: Int, onRefresh: () -> Un
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = article.source,
+                                text = headline.source,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
                             )
                             Text(
-                                text = relativeTime(article.pubDate),
+                                text = relativeTime(headline.publishedAt),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
                             )
@@ -636,15 +689,12 @@ private fun Headlines(uiState: DashboardUiState, limit: Int, onRefresh: () -> Un
  * covers. Cover art is printed in monochrome, as newsprint would carry it.
  */
 @Composable
-private fun WirelessColumn(onNavigateToSettings: () -> Unit) {
+private fun WirelessColumn(vocabulary: ModeVocabulary, onNavigateToSettings: () -> Unit) {
     val dashboardViewModel: DashboardViewModel = dashboardViewModel()
     val uiState by dashboardViewModel.uiState.collectAsState()
     if (!uiState.widgetLayout.isEnabled(DashboardWidget.SPOTIFY)) return
     val context = LocalContext.current
-    val presentation = WidgetPresenter.nowPlaying(
-        uiState,
-        ModeVocabulary.forMode(PreferencesManager.UiMode.QUANTUM_DAILY)
-    )
+    val presentation = WidgetPresenter.nowPlaying(uiState, vocabulary)
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Divider(

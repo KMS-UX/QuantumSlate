@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.quantumslate.dashboard.data.local.CalendarEventEntity
 import com.quantumslate.dashboard.data.local.FlightEntity
 import com.quantumslate.dashboard.data.local.NewsArticleEntity
+import com.quantumslate.dashboard.data.local.PreferencesManager
 import com.quantumslate.dashboard.domain.model.Weather
 import com.quantumslate.dashboard.ui.components.DashboardUiState
 import com.quantumslate.dashboard.ui.lens.ModeVocabulary
@@ -23,6 +24,7 @@ class WidgetPresenterTest {
 
     private val default = ModeVocabulary.Default
     private val cosmic = ModeVocabulary.Cosmic
+    private val quantumEffect = ModeVocabulary.QuantumEffect
 
     private fun weather(
         cloudCover: Int = 0,
@@ -262,12 +264,69 @@ class WidgetPresenterTest {
     // ------------------------------------------------------------------------- Vocabulary
 
     @Test
-    fun `every widget resolves to a vocabulary entry in every mode`() {
+    fun `every widget resolves to a vocabulary entry in every shipping mode`() {
+        // Derived from UiMode.shipping rather than a hand-written list, so a mode added later
+        // is policed by this test without anyone remembering to add it here.
+        val modes = PreferencesManager.UiMode.shipping
+        assertThat(modes).isNotEmpty()
         com.quantumslate.dashboard.data.local.DashboardWidget.entries.forEach { widget ->
-            listOf(default, cosmic).forEach { vocabulary ->
+            modes.forEach { mode ->
+                val vocabulary = ModeVocabulary.forMode(mode)
                 assertThat(vocabulary.forWidget(widget).title).isNotEmpty()
             }
         }
+    }
+
+    @Test
+    fun `forMode returns each mode's own vocabulary`() {
+        assertThat(ModeVocabulary.forMode(PreferencesManager.UiMode.COSMIC)).isEqualTo(cosmic)
+        assertThat(ModeVocabulary.forMode(PreferencesManager.UiMode.QUANTUM_EFFECT))
+            .isEqualTo(quantumEffect)
+        assertThat(ModeVocabulary.forMode(PreferencesManager.UiMode.QUANTUM_DAILY).weather.title)
+            .isEqualTo(default.weather.title)
+    }
+
+    @Test
+    fun `the HUD wording lives in the vocabulary, not in the dashboard`() {
+        // These strings were inline in QuantumEffectDashboard until 2026-12-06. If they drift
+        // back into a widget body, this is the test that should start failing.
+        val flights = WidgetPresenter.flights(DashboardUiState(), quantumEffect)
+        assertThat(flights).isInstanceOf(WidgetPresentation.Empty::class.java)
+        assertThat((flights as WidgetPresentation.Empty).message).isEqualTo("NO VESSELS TRACKED")
+
+        val news = WidgetPresenter.news(DashboardUiState(), quantumEffect)
+        assertThat((news as WidgetPresentation.Empty).message)
+            .isEqualTo("NO INCOMING TRANSMISSIONS")
+    }
+
+    @Test
+    fun `a mode renames a flight without restating it`() {
+        val state = DashboardUiState(flights = listOf(flight()))
+        val plain = (WidgetPresenter.flights(state, default) as WidgetPresentation.Content).value.first()
+        val hud = (WidgetPresenter.flights(state, quantumEffect) as WidgetPresentation.Content).value.first()
+        val sky = (WidgetPresenter.flights(state, cosmic) as WidgetPresentation.Content).value.first()
+
+        // The labels are the mode's to choose.
+        assertThat(setOf(plain.departureLabel, hud.departureLabel, sky.departureLabel)).hasSize(3)
+
+        // Everything the carrier said is identical in all three.
+        listOf(hud, sky).forEach { other ->
+            assertThat(other.copy(departureLabel = plain.departureLabel, arrivalLabel = plain.arrivalLabel))
+                .isEqualTo(plain)
+        }
+    }
+
+    @Test
+    fun `sunrise, sunset and cloud cover reach a mode that does not show observing conditions`() {
+        // They used to be reachable only through `observing`, which only the cosmic lens
+        // populates - so the newspaper's almanac had to read uiState.weather directly.
+        val state = DashboardUiState(weather = weather(cloudCover = 40))
+        val view = (WidgetPresenter.weather(state, default) as WidgetPresentation.Content).value
+
+        assertThat(view.observing).isNull()
+        assertThat(view.sunrise).isEqualTo(2_000L)
+        assertThat(view.sunset).isEqualTo(3_000L)
+        assertThat(view.cloudCoverPercent).isEqualTo(40)
     }
 
     @Test

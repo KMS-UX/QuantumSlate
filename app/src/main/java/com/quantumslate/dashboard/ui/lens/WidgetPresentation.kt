@@ -54,6 +54,17 @@ data class WeatherView(
     val windSpeed: Double,
     val iconUrl: String?,
     val observing: ObservingConditions?,
+    /**
+     * Cloud cover, sunrise and sunset as first-class fields.
+     *
+     * They were reachable only through [observing], which is populated for the cosmic lens
+     * alone - so a conventional mode asking for sunset had no way to get it through the lens
+     * and had to read `uiState.weather` directly, which is exactly the bypass this layer
+     * exists to remove.
+     */
+    val cloudCoverPercent: Int,
+    val sunrise: Long?,
+    val sunset: Long?,
     val weatherCode: Int? = null,
     val apparentTemperature: Double? = null,
     val rainChanceToday: Int? = null,

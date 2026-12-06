@@ -36,20 +36,34 @@ fun <T> WidgetFrame(
     onRetry: (() -> Unit)? = null,
     onAction: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
+    /**
+     * Replaces the default title row.
+     *
+     * The newspaper sets its headings in a serif inside a ruled box, and QuantumEffect puts
+     * them on a scanlined panel with corner ticks; neither is the default row, and both
+     * already draw their own. Pass an empty lambda to suppress the heading entirely, which is
+     * what a mode whose own container supplies it should do. [title] is still used for the
+     * failure message and the loading line, so give it a real name either way.
+     */
+    header: @Composable (() -> Unit)? = null,
     content: @Composable (T) -> Unit
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title.uppercase(),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            trailing?.invoke()
+        if (header != null) {
+            header()
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title.uppercase(),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                trailing?.invoke()
+            }
         }
 
         when (presentation) {

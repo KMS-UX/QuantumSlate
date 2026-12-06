@@ -45,6 +45,7 @@ import com.quantumslate.dashboard.domain.day.EntryStatus
 import com.quantumslate.dashboard.domain.day.TimelineEntry
 import com.quantumslate.dashboard.ui.dashboardViewModel
 import com.quantumslate.dashboard.ui.lens.ModeVocabulary
+import com.quantumslate.dashboard.ui.lens.WidgetFrame
 import com.quantumslate.dashboard.ui.lens.WidgetPresentation
 import com.quantumslate.dashboard.ui.lens.WidgetPresenter
 import com.quantumslate.dashboard.ui.news.LocalNewsReader
@@ -111,19 +112,36 @@ fun QuantumEffectDashboard(
             }
 
             val layout = uiState.widgetLayout
+            val vocabulary = ModeVocabulary.forMode(PreferencesManager.UiMode.QUANTUM_EFFECT)
+            val refreshWeather = { vm.refreshWidget(DashboardWidget.WEATHER) }
+            val refreshCalendar = { vm.refreshWidget(DashboardWidget.CALENDAR) }
+            val refreshFlights = { vm.refreshWidget(DashboardWidget.FLIGHTS) }
+            val refreshNews = { vm.refreshWidget(DashboardWidget.NEWS) }
             val pages = listOf(
                 page("Overview") {
                     full { QeBriefing(uiState) }
                     left { QeChrono() }
-                    if (layout.isEnabled(DashboardWidget.WEATHER)) right { QeAtmos(uiState, detailed = false) }
-                    if (layout.isEnabled(DashboardWidget.CALENDAR)) left { QeMissionLog(uiState, compact = true, onGrant = requestCalendarPermission) }
-                    if (layout.isEnabled(DashboardWidget.NEWS)) right { QeComms(uiState, limit = 3, onAddFeed = { showAddFeed = true }) }
+                    if (layout.isEnabled(DashboardWidget.WEATHER)) right {
+                        QeAtmos(uiState, vocabulary, detailed = false, onRetry = refreshWeather, onOpenSettings = onNavigateToSettings)
+                    }
+                    if (layout.isEnabled(DashboardWidget.CALENDAR)) left {
+                        QeMissionLog(uiState, vocabulary, compact = true, onGrant = requestCalendarPermission, onRetry = refreshCalendar)
+                    }
+                    if (layout.isEnabled(DashboardWidget.NEWS)) right {
+                        QeComms(uiState, vocabulary, limit = 3, onAddFeed = { showAddFeed = true }, onRetry = refreshNews)
+                    }
                 },
                 page("Operations") {
-                    if (layout.isEnabled(DashboardWidget.WEATHER)) left { QeAtmos(uiState, detailed = true) }
+                    if (layout.isEnabled(DashboardWidget.WEATHER)) left {
+                        QeAtmos(uiState, vocabulary, detailed = true, onRetry = refreshWeather, onOpenSettings = onNavigateToSettings)
+                    }
                     right { QeSystemsPanel() }
-                    if (layout.isEnabled(DashboardWidget.CALENDAR)) left { QeMissionLog(uiState, compact = false, onGrant = requestCalendarPermission) }
-                    if (layout.isEnabled(DashboardWidget.FLIGHTS)) right { QeTransit(uiState, onAddFlight = { showAddFlight = true }) }
+                    if (layout.isEnabled(DashboardWidget.CALENDAR)) left {
+                        QeMissionLog(uiState, vocabulary, compact = false, onGrant = requestCalendarPermission, onRetry = refreshCalendar)
+                    }
+                    if (layout.isEnabled(DashboardWidget.FLIGHTS)) right {
+                        QeTransit(uiState, vocabulary, onAddFlight = { showAddFlight = true }, onRetry = refreshFlights)
+                    }
                 },
                 page("Comms & Audio") {
                     full {
@@ -131,8 +149,10 @@ fun QuantumEffectDashboard(
                             Text("VISUAL FEED", style = MaterialTheme.typography.labelSmall, color = QeTeal)
                         })
                     }
-                    if (layout.isEnabled(DashboardWidget.SPOTIFY)) full { QeAudio(uiState, vm, onNavigateToSettings) }
-                    if (layout.isEnabled(DashboardWidget.NEWS)) full { QeComms(uiState, limit = 8, onAddFeed = { showAddFeed = true }) }
+                    if (layout.isEnabled(DashboardWidget.SPOTIFY)) full { QeAudio(uiState, vocabulary, vm, onNavigateToSettings) }
+                    if (layout.isEnabled(DashboardWidget.NEWS)) full {
+                        QeComms(uiState, vocabulary, limit = 8, onAddFeed = { showAddFeed = true }, onRetry = refreshNews)
+                    }
                     full { QeGalacticWire() }
                 }
             )
@@ -212,138 +232,156 @@ private fun QeChrono() {
 }
 
 @Composable
-private fun QeAtmos(uiState: DashboardUiState, detailed: Boolean) {
-    QePanel(title = "Atmos", accent = QeTeal, modifier = Modifier.fillMaxWidth()) {
-        val w = uiState.weather
-        if (w == null) {
-            Text(
-                text = uiState.weatherError ?: "NO SIGNAL",
-                style = MaterialTheme.typography.bodySmall,
-                color = QeFg2
-            )
-        } else {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = "${w.temperature.roundToInt()}°",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.size(12.dp))
-                Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                    Text(w.condition.uppercase(), style = MaterialTheme.typography.bodySmall, color = QeFg2)
+private fun QeAtmos(
+    uiState: DashboardUiState,
+    vocabulary: ModeVocabulary,
+    detailed: Boolean,
+    onRetry: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    QePanel(title = vocabulary.weather.title, accent = QeTeal, modifier = Modifier.fillMaxWidth()) {
+        // QePanel draws the heading, so the frame contributes none - it is here for the state
+        // rules. A null reading used to print `weatherError ?: "NO SIGNAL"`, which said NO SIGNAL
+        // while a fetch was in flight and said nothing about location access being off.
+        WidgetFrame(
+            presentation = WidgetPresenter.weather(uiState, vocabulary),
+            title = vocabulary.weather.title,
+            onRetry = onRetry,
+            onAction = onOpenSettings,
+            header = {}
+        ) { w ->
+            Column {
+                Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = "H ${w.highTemp.roundToInt()}°  L ${w.lowTemp.roundToInt()}°" +
-                            (w.apparentTemperature?.let { "  FEELS ${it.roundToInt()}°" } ?: ""),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = QeTeal
+                        text = "${w.temperature.roundToInt()}°",
+                        style = MaterialTheme.typography.displayLarge,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    Spacer(Modifier.size(12.dp))
+                    Column(modifier = Modifier.padding(bottom = 8.dp)) {
+                        Text(w.condition.uppercase(), style = MaterialTheme.typography.bodySmall, color = QeFg2)
+                        Text(
+                            text = "H ${w.highTemp.roundToInt()}°  L ${w.lowTemp.roundToInt()}°" +
+                                (w.apparentTemperature?.let { "  FEELS ${it.roundToInt()}°" } ?: ""),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = QeTeal
+                        )
+                    }
                 }
-            }
-            w.rainChanceToday?.let {
-                QeStatBar(label = "Precip chance", value = it.toFloat(), max = 100f, to = QeElectricBlue)
-            }
-            if (detailed) {
-                QeStatBar(label = "Humidity", value = w.humidity.toFloat(), max = 100f, to = QeElectricBlue)
-                QeStatBar(label = "Cloud cover", value = w.cloudCoverPercent.toFloat(), max = 100f, to = QeFg2)
-                w.uvIndexMax?.let { uv ->
-                    QeStatBar(
-                        label = "UV · ${WeatherCodes.uvLabel(uv)}",
-                        value = uv.toFloat(),
-                        max = 11f,
-                        to = if (uv >= 6) QeAlertRed else QeAtomGold,
-                        showValue = false
-                    )
+                w.rainChanceToday?.let {
+                    QeStatBar(label = "Precip chance", value = it.toFloat(), max = 100f, to = QeElectricBlue)
                 }
-                w.airQuality?.europeanAqi?.let { aqi ->
-                    QeStatBar(
-                        label = "Air · ${WeatherCodes.airQualityLabel(aqi)}" + (w.airQuality?.pm25?.let { " · PM2.5 ${"%.1f".format(it)}" } ?: ""),
-                        value = aqi.toFloat(),
-                        max = 100f,
-                        to = if (aqi > 60) QeAlertRed else QeSuccessGreen,
-                        showValue = false
-                    )
-                }
-                if (w.hourly.isNotEmpty()) {
-                    Text("FORECAST · NEXT 24H", style = MaterialTheme.typography.labelSmall, color = QeFg2, modifier = Modifier.padding(top = 6.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        w.hourly.everyThirdHour(8).forEach { h ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("${h.temperature.roundToInt()}°", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
-                                // Rain chance as a column that fills upwards.
-                                Box(Modifier.width(10.dp).height(28.dp).background(QeBarTrack), contentAlignment = Alignment.BottomCenter) {
-                                    Box(Modifier.width(10.dp).height((28 * (h.rainChance ?: 0) / 100).dp).background(QeElectricBlue))
+                if (detailed) {
+                    QeStatBar(label = "Humidity", value = w.humidity.toFloat(), max = 100f, to = QeElectricBlue)
+                    QeStatBar(label = "Cloud cover", value = w.cloudCoverPercent.toFloat(), max = 100f, to = QeFg2)
+                    w.uvIndexMax?.let { uv ->
+                        QeStatBar(
+                            label = "UV · ${WeatherCodes.uvLabel(uv)}",
+                            value = uv.toFloat(),
+                            max = 11f,
+                            to = if (uv >= 6) QeAlertRed else QeAtomGold,
+                            showValue = false
+                        )
+                    }
+                    w.airQuality?.let { air ->
+                        air.europeanAqi?.let { aqi ->
+                            QeStatBar(
+                                label = "Air · ${WeatherCodes.airQualityLabel(aqi)}" +
+                                    (air.pm25?.let { " · PM2.5 ${"%.1f".format(it)}" } ?: ""),
+                                value = aqi.toFloat(),
+                                max = 100f,
+                                to = if (aqi > 60) QeAlertRed else QeSuccessGreen,
+                                showValue = false
+                            )
+                        }
+                    }
+                    if (w.hourly.isNotEmpty()) {
+                        Text("FORECAST · NEXT 24H", style = MaterialTheme.typography.labelSmall, color = QeFg2, modifier = Modifier.padding(top = 6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            w.hourly.everyThirdHour(8).forEach { h ->
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("${h.temperature.roundToInt()}°", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
+                                    // Rain chance as a column that fills upwards.
+                                    Box(Modifier.width(10.dp).height(28.dp).background(QeBarTrack), contentAlignment = Alignment.BottomCenter) {
+                                        Box(Modifier.width(10.dp).height((28 * (h.rainChance ?: 0) / 100).dp).background(QeElectricBlue))
+                                    }
+                                    Text(hourLabel(h).take(2), style = MaterialTheme.typography.labelSmall, color = QeFg2)
                                 }
-                                Text(hourLabel(h).take(2), style = MaterialTheme.typography.labelSmall, color = QeFg2)
                             }
                         }
                     }
-                }
-                w.daily.take(5).forEachIndexed { i, d ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(dayLabel(d, i).take(3).uppercase(), style = MaterialTheme.typography.labelSmall, color = QeTeal, modifier = Modifier.width(44.dp))
-                        Text(WeatherCodes.short(d.weatherCode).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                        Text("${d.high.roundToInt()}°/${d.low.roundToInt()}°", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(64.dp))
-                        Text("${d.rainChance ?: 0}%", style = MaterialTheme.typography.labelSmall, color = QeElectricBlue)
+                    w.daily.take(5).forEachIndexed { i, d ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(dayLabel(d, i).take(3).uppercase(), style = MaterialTheme.typography.labelSmall, color = QeTeal, modifier = Modifier.width(44.dp))
+                            Text(WeatherCodes.short(d.weatherCode).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                            Text("${d.high.roundToInt()}°/${d.low.roundToInt()}°", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(64.dp))
+                            Text("${d.rainChance ?: 0}%", style = MaterialTheme.typography.labelSmall, color = QeElectricBlue)
+                        }
                     }
+                    Text(OpenMeteo.ATTRIBUTION.uppercase(), style = MaterialTheme.typography.labelSmall, color = QeFg2.copy(alpha = 0.6f))
                 }
-                Text(OpenMeteo.ATTRIBUTION.uppercase(), style = MaterialTheme.typography.labelSmall, color = QeFg2.copy(alpha = 0.6f))
             }
         }
     }
 }
 
 @Composable
-private fun QeMissionLog(uiState: DashboardUiState, compact: Boolean, onGrant: () -> Unit) {
+private fun QeMissionLog(
+    uiState: DashboardUiState,
+    vocabulary: ModeVocabulary,
+    compact: Boolean,
+    onGrant: () -> Unit,
+    onRetry: () -> Unit
+) {
     val now = rememberNow()
     val timeline = rememberTimeline(uiState.calendarEvents, now)
-    QePanel(title = "Mission Log", accent = QeQuantumPurple, modifier = Modifier.fillMaxWidth()) {
-        when {
-            uiState.calendarPermissionMissing -> {
-                Text(
-                    text = "CALENDAR ACCESS REQUIRED — TAP + TO GRANT",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = QeAtomGold,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                IconButton(onClick = onGrant) {
-                    Icon(Icons.Default.Add, "Grant calendar access", tint = QeAtomGold)
-                }
-            }
-            timeline.today.isEmpty() && timeline.tomorrow.isEmpty() -> Text(
-                text = "NO OBJECTIVES IN RANGE",
-                style = MaterialTheme.typography.bodySmall,
-                color = QeFg2
-            )
-            else -> {
-                timeline.focus?.let { next ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = DayTimelineBuilder.countdownClock(next, now),
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = QeAtomGold
-                        )
-                        Spacer(Modifier.size(12.dp))
-                        Text(
-                            text = next.title.uppercase(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                val rows = if (compact) {
-                    (timeline.today + timeline.tomorrow).filter { it.status != EntryStatus.PAST && it.id != timeline.focus?.id }.take(3)
-                } else null
-                if (rows != null) {
-                    rows.forEach { QeTimelineRow(it) }
+    QePanel(title = vocabulary.calendar.title, accent = QeQuantumPurple, modifier = Modifier.fillMaxWidth()) {
+        WidgetFrame(
+            presentation = WidgetPresenter.calendar(uiState, vocabulary),
+            title = vocabulary.calendar.title,
+            onRetry = onRetry,
+            onAction = onGrant,
+            header = {}
+        ) { _ ->
+            // The timeline wants every cached event, not the presenter's truncated list.
+            Column {
+                if (timeline.today.isEmpty() && timeline.tomorrow.isEmpty()) {
+                    Text(
+                        text = vocabulary.calendar.emptyMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = QeFg2
+                    )
                 } else {
-                    Text("TODAY", style = MaterialTheme.typography.labelSmall, color = QeFg2, modifier = Modifier.padding(top = 4.dp))
-                    if (timeline.today.isEmpty()) Text("—", color = QeFg2)
-                    timeline.today.forEach { QeTimelineRow(it) }
-                    Text("TOMORROW", style = MaterialTheme.typography.labelSmall, color = QeFg2, modifier = Modifier.padding(top = 4.dp))
-                    if (timeline.tomorrow.isEmpty()) Text("—", color = QeFg2)
-                    timeline.tomorrow.forEach { QeTimelineRow(it) }
+                    timeline.focus?.let { next ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = DayTimelineBuilder.countdownClock(next, now),
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = QeAtomGold
+                            )
+                            Spacer(Modifier.size(12.dp))
+                            Text(
+                                text = next.title.uppercase(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (compact) {
+                        (timeline.today + timeline.tomorrow)
+                            .filter { it.status != EntryStatus.PAST && it.id != timeline.focus?.id }
+                            .take(3)
+                            .forEach { QeTimelineRow(it) }
+                    } else {
+                        Text("TODAY", style = MaterialTheme.typography.labelSmall, color = QeFg2, modifier = Modifier.padding(top = 4.dp))
+                        if (timeline.today.isEmpty()) Text("—", color = QeFg2)
+                        timeline.today.forEach { QeTimelineRow(it) }
+                        Text("TOMORROW", style = MaterialTheme.typography.labelSmall, color = QeFg2, modifier = Modifier.padding(top = 4.dp))
+                        if (timeline.tomorrow.isEmpty()) Text("—", color = QeFg2)
+                        timeline.tomorrow.forEach { QeTimelineRow(it) }
+                    }
                 }
             }
         }
@@ -375,50 +413,49 @@ private fun QeTimelineRow(entry: TimelineEntry) {
 }
 
 @Composable
-private fun QeTransit(uiState: DashboardUiState, onAddFlight: () -> Unit) {
-    QePanel(title = "Transit", accent = QeAtomGold, modifier = Modifier.fillMaxWidth()) {
-        if (uiState.flights.isEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "NO VESSELS TRACKED",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = QeFg2
-                )
-                IconButton(onClick = onAddFlight) {
-                    Icon(Icons.Default.Add, "Track a flight", tint = QeAtomGold)
-                }
-            }
-        } else {
-            uiState.flights.forEach { f ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = f.flightNumber,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${f.departureAirport}→${f.arrivalAirport}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = QeFg2
-                    )
-                    Text(
-                        text = f.status.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = statusColor(f.status)
-                    )
+private fun QeTransit(
+    uiState: DashboardUiState,
+    vocabulary: ModeVocabulary,
+    onAddFlight: () -> Unit,
+    onRetry: () -> Unit
+) {
+    QePanel(title = vocabulary.flights.title, accent = QeAtomGold, modifier = Modifier.fillMaxWidth()) {
+        WidgetFrame(
+            presentation = WidgetPresenter.flights(uiState, vocabulary),
+            title = vocabulary.flights.title,
+            onRetry = onRetry,
+            onAction = onAddFlight,
+            header = {}
+        ) { flights ->
+            Column {
+                flights.forEach { flight ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = flight.flightNumber,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${flight.departureAirport}→${flight.arrivalAirport}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = QeFg2
+                        )
+                        Text(
+                            text = flight.status.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = statusColor(flight.status)
+                        )
+                    }
                 }
             }
         }
 
         // The free flight tier is small enough that the remaining allowance is
-        // genuinely operational information, so it gets a HUD meter.
+        // genuinely operational information, so it gets a HUD meter. It is outside the
+        // frame on purpose: the budget is known even when no flight is tracked.
         uiState.flightRequestsRemaining?.let { left ->
             Spacer(modifier = Modifier.height(4.dp))
             QeStatBar(
@@ -432,58 +469,64 @@ private fun QeTransit(uiState: DashboardUiState, onAddFlight: () -> Unit) {
 }
 
 @Composable
-private fun QeComms(uiState: DashboardUiState, limit: Int, onAddFeed: () -> Unit) {
-    QePanel(title = "Comms", accent = QeTeal, modifier = Modifier.fillMaxWidth()) {
-        if (uiState.newsArticles.isEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "NO INCOMING TRANSMISSIONS",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = QeFg2
-                )
-                IconButton(onClick = onAddFeed) {
-                    Icon(Icons.Default.Add, "Add news feed", tint = QeTeal)
-                }
-            }
-        } else {
+private fun QeComms(
+    uiState: DashboardUiState,
+    vocabulary: ModeVocabulary,
+    limit: Int,
+    onAddFeed: () -> Unit,
+    onRetry: () -> Unit
+) {
+    QePanel(title = vocabulary.news.title, accent = QeTeal, modifier = Modifier.fillMaxWidth()) {
+        // The page decides how many transmissions fit, so it overrides the mode's default.
+        WidgetFrame(
+            presentation = WidgetPresenter.news(uiState, vocabulary.copy(newsLimit = limit)),
+            title = vocabulary.news.title,
+            onRetry = onRetry,
+            onAction = onAddFeed,
+            header = {}
+        ) { headlines ->
             val reader = LocalNewsReader.current
-            uiState.newsArticles.take(limit).forEach { a ->
-                Text(
-                    text = "▸ ${a.title}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = reader != null) { reader?.openArticle(a) }
-                        .padding(vertical = 2.dp)
-                )
-            }
-            if (reader != null) {
-                Text(
-                    text = "OPEN ALL ${uiState.newsArticles.size} TRANSMISSIONS ▸",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = QeTeal,
-                    modifier = Modifier
-                        .clickable { reader.openList() }
-                        .padding(vertical = 8.dp)
-                )
+            Column {
+                headlines.forEach { headline ->
+                    Text(
+                        text = "▸ ${headline.title}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = reader != null) {
+                                uiState.newsArticles.firstOrNull { it.guid == headline.guid }
+                                    ?.let { reader?.openArticle(it) }
+                            }
+                            .padding(vertical = 2.dp)
+                    )
+                }
+                if (reader != null) {
+                    Text(
+                        text = "OPEN ALL ${uiState.newsArticles.size} TRANSMISSIONS ▸",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = QeTeal,
+                        modifier = Modifier
+                            .clickable { reader.openList() }
+                            .padding(vertical = 8.dp)
+                    )
+                }
             }
         }
     }
 }
 
-/** Now Playing: any app on the device, radio included. */
 @Composable
-private fun QeAudio(uiState: DashboardUiState, vm: DashboardViewModel, onNavigateToSettings: () -> Unit) {
+private fun QeAudio(
+    uiState: DashboardUiState,
+    vocabulary: ModeVocabulary,
+    vm: DashboardViewModel,
+    onNavigateToSettings: () -> Unit
+) {
     val context = LocalContext.current
-    val vocabulary = ModeVocabulary.forMode(PreferencesManager.UiMode.QUANTUM_EFFECT)
-    QePanel(title = "Audio", accent = QeSuccessGreen, modifier = Modifier.fillMaxWidth()) {
+    QePanel(title = vocabulary.spotify.title, accent = QeSuccessGreen, modifier = Modifier.fillMaxWidth()) {
         when (val audio = WidgetPresenter.nowPlaying(uiState, vocabulary)) {
             is WidgetPresentation.Content -> {
                 val t = audio.value
