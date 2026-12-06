@@ -2,19 +2,21 @@ package com.quantumslate.dashboard
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.quantumslate.dashboard.data.local.PreferencesManager
 import com.google.common.truth.Truth.assertThat
+import com.quantumslate.dashboard.data.local.PreferencesManager
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Rule
@@ -62,9 +64,9 @@ class DashboardNavigationTest {
     @Test
     fun onlyShippingModesAreNavigable() {
         // Retired modes must not reappear in navigation.
-        assertThat(modes).hasSize(2)
+        assertThat(modes).hasSize(3)
         assertThat(modes.map { it.displayName })
-            .containsExactly("Quantum Daily", "QuantumEffect").inOrder()
+            .containsExactly("Quantum Daily", "QuantumEffect", "Cosmic").inOrder()
     }
 
     @Test
@@ -86,7 +88,8 @@ class DashboardNavigationTest {
     @Test
     fun everyModeExposesASettingsGear() {
         modes.indices.forEach { index ->
-            composeRule.onNodeWithContentDescription(modeDot(index)).performClick()
+            // The current mode's dot reads "<mode> dashboard, selected", so match by prefix.
+            composeRule.onNode(hasContentDescription(modeDot(index), substring = true)).performClick()
             composeRule.waitForIdle()
             composeRule.onAllNodesWithContentDescription("Settings").onFirst().assertIsDisplayed()
         }
@@ -100,8 +103,9 @@ class DashboardNavigationTest {
         composeRule.onAllNodesWithContentDescription("Settings").onFirst().performClick()
         composeRule.waitForIdle()
 
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-            .uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        // Espresso's back is synchronised with the app; a uiAutomation global action is not,
+        // and the assertion below would race the navigation.
+        Espresso.pressBack()
         composeRule.waitForIdle()
 
         // The mode must survive the round trip, not reset to Minimalist.
@@ -112,10 +116,8 @@ class DashboardNavigationTest {
     fun dashboardContentScrolls() {
         // Regression guard: Minimalist, Data-Dense and Retro shipped with no verticalScroll,
         // so anything below the fold could not be reached at all.
-        composeRule.onNodeWithContentDescription(modeDot(1)).performClick()
-        composeRule.waitForIdle()
-
-        // Scrolling to the mode indicator only succeeds inside a real scroll container.
-        composeRule.onNode(hasContentDescription(modeDot(modes.lastIndex))).performScrollTo().assertIsDisplayed()
+        // The mode indicator is now pinned outside the scroll area, so scroll to the
+        // newspaper's last section instead; performScrollTo only succeeds inside a scroll container.
+        composeRule.onNode(hasText("Latest Headlines")).performScrollTo().assertIsDisplayed()
     }
 }

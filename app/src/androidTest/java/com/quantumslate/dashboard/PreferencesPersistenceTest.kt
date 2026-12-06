@@ -49,10 +49,12 @@ class PreferencesPersistenceTest {
     }
 
     @Test
-    fun uiModeRoundTripsIncludingTheFourthMode() {
+    fun uiModeRoundTripsForShippingModesAndRetiredModesFallBack() {
         PreferencesManager.UiMode.entries.forEach { mode ->
             prefs.saveDefaultUiMode(mode)
-            assertThat(prefs.getDefaultUiMode()).isEqualTo(mode)
+            // A retired mode saved by an older build must not start the app on a hidden page.
+            val expected = if (mode.isShipping) mode else PreferencesManager.UiMode.default
+            assertThat(prefs.getDefaultUiMode()).isEqualTo(expected)
         }
     }
 
