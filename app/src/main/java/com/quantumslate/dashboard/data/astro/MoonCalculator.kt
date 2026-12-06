@@ -183,16 +183,25 @@ internal object MoonCalculator {
             )
         )
         val declination = Math.toDegrees(
-            asin(sinDeg(beta) * cosDeg(epsilon) + cosDeg(beta) * sinDeg(epsilon) * sinDeg(lambda))
+            asin(
+                (sinDeg(beta) * cosDeg(epsilon) + cosDeg(beta) * sinDeg(epsilon) * sinDeg(lambda))
+                    .coerceIn(-1.0, 1.0)
+            )
         )
 
         val localSidereal = greenwichMeanSiderealTime(julianDay) + observerLongitude
         val hourAngle = normalizeDegrees(localSidereal - rightAscension)
 
+        // Clamped because the sum is within [-1, 1] mathematically but can exceed it by an ulp
+        // when the Moon passes near the zenith, and asin of 1.0000000000000002 is NaN. A NaN
+        // altitude makes every comparison in riseAndSet false, so the day would silently report
+        // no moonrise rather than fail.
         return Math.toDegrees(
             asin(
-                sinDeg(observerLatitude) * sinDeg(declination) +
-                    cosDeg(observerLatitude) * cosDeg(declination) * cosDeg(hourAngle)
+                (
+                    sinDeg(observerLatitude) * sinDeg(declination) +
+                        cosDeg(observerLatitude) * cosDeg(declination) * cosDeg(hourAngle)
+                    ).coerceIn(-1.0, 1.0)
             )
         )
     }
@@ -242,13 +251,31 @@ internal object MoonCalculator {
         return rise to set
     }
 
-    private fun interpolateCrossing(
+    /**
+     * The instant between two samples at which altitude crosses the rise/set threshold.
+     *
+     * [riseAndSet] only ever passes samples that straddle the horizon, so the divisor
+     * `firstAltitude - secondAltitude` is strictly non-zero *there* — one sample is negative and
+     * the other is not. But that invariant lives at the call site, not in this function, and the
+     * failure mode if it is ever loosened is ugly out of proportion to the cause: the division
+     * yields `Infinity` or `NaN`, `NaN.toLong()` is `0`, and the dashboard prints a moonrise of
+     * 1 January 1970 without anything having thrown.
+     *
+     * So the function is total instead of merely safe-in-context. Equal or non-finite samples
+     * collapse to [firstMillis], and the fraction is clamped into the bracket, so the result is
+     * always an instant between the two samples whatever it is handed. `internal` rather than
+     * private so that degradation can be pinned by a test; nothing else calls it.
+     */
+    internal fun interpolateCrossing(
         firstMillis: Long,
         firstAltitude: Double,
         secondMillis: Long,
         secondAltitude: Double
     ): Long {
-        val fraction = firstAltitude / (firstAltitude - secondAltitude)
+        val span = firstAltitude - secondAltitude
+        if (span == 0.0 || !span.isFinite()) return firstMillis
+
+        val fraction = (firstAltitude / span).coerceIn(0.0, 1.0)
         return firstMillis + ((secondMillis - firstMillis) * fraction).toLong()
     }
 

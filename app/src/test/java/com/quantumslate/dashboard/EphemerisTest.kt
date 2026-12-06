@@ -44,6 +44,17 @@ import kotlin.math.min
  */
 class EphemerisTest {
 
+    /**
+     * How far a computed rise or set may sit from the published one.
+     *
+     * Measured, not chosen: on 2026-12-06 the six fixtures below came out at London rise −4s,
+     * London set +2s, New York rise +33s, New York set −17s, Sydney rise −22s, Sydney set −6s.
+     * 90 seconds is roughly 2.7x the worst of those — loose enough for the ten-minute sampling
+     * grid and for the geocentric-vs-topocentric difference, tight enough that a regression in
+     * the lunar theory cannot hide inside it.
+     */
+    private val MEASURED_TOLERANCE = 90_000L
+
     private fun utc(
         year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0
     ): Long = LocalDateTime.of(year, month, day, hour, minute)
@@ -325,6 +336,115 @@ class EphemerisTest {
             )
             assertThat(abs(altitude - 0.125)).isLessThan(0.25)
         }
+    }
+
+    /**
+     * The fourth kind of anchor, and the one this file had been missing: a published time.
+     *
+     * The self-validating test above proves the interpolation finds the instant where the
+     * altitude series crosses the threshold. It cannot prove the series itself, or the
+     * threshold, is right — a lunar theory wrong by a degree would still be interpolated
+     * faithfully. These are the US Naval Observatory's own rise and set times, fetched from
+     * aa.usno.navy.mil/api/rstt/oneday on 2026-12-06 and recorded here as fixtures so the test
+     * needs no network.
+     *
+     * Three locations, because the failure modes differ: London for the northern mid-latitude
+     * case, New York for a different longitude on the same hemisphere, and Sydney because a
+     * sign error in the observer's latitude is invisible north of the equator.
+     *
+     * Tolerance is [MEASURED_TOLERANCE], which was measured rather than hoped for: the worst
+     * of the six is 33 seconds. That is better than expected — this solver is geocentric by
+     * deliberate choice (see MoonCalculator.altitude) and USNO's is topocentric, which could
+     * have cost minutes near the horizon, and evidently does not at these latitudes.
+     */
+    @Test
+    fun `moonrise and moonset are within minutes of the naval observatory almanac`() {
+        data class Almanac(
+            val place: String,
+            val latitude: Double,
+            val longitude: Double,
+            val from: Long,
+            val rise: Long,
+            val set: Long
+        )
+
+        val published = listOf(
+            Almanac(
+                "London", 51.5074, -0.1278, utc(2026, 9, 1),
+                rise = utc(2026, 9, 1, 19, 50), set = utc(2026, 9, 1, 10, 34)
+            ),
+            Almanac(
+                "New York", 40.7128, -74.0060, utc(2026, 1, 15),
+                rise = utc(2026, 1, 15, 10, 7), set = utc(2026, 1, 15, 18, 46)
+            ),
+            Almanac(
+                "Sydney", -33.8688, 151.2093, utc(2026, 3, 20),
+                rise = utc(2026, 3, 20, 22, 5), set = utc(2026, 3, 20, 8, 34)
+            )
+        )
+
+        // Every location is measured before anything is asserted, so one failure message carries
+        // all six residuals rather than only the first one to break.
+        val residuals = published.flatMap { almanac ->
+            val (rise, set) = MoonCalculator.riseAndSet(
+                almanac.from, almanac.latitude, almanac.longitude
+            )
+
+            assertWithMessage("no moonrise computed for ${almanac.place}").that(rise).isNotNull()
+            assertWithMessage("no moonset computed for ${almanac.place}").that(set).isNotNull()
+
+            listOf(
+                "${almanac.place} rise" to rise!! - almanac.rise,
+                "${almanac.place} set" to set!! - almanac.set
+            )
+        }
+
+        val report = residuals.joinToString(", ") { (what, delta) ->
+            "$what ${delta / 1000}s"
+        }
+
+        residuals.forEach { (what, delta) ->
+            assertWithMessage("$what exceeds the measured residual — all of: $report")
+                .that(abs(delta)).isLessThan(MEASURED_TOLERANCE)
+        }
+    }
+
+    /**
+     * The crossing interpolator is total, not merely safe where it is called.
+     *
+     * `riseAndSet` only hands it samples that straddle the horizon, so the divisor cannot be
+     * zero there. This pins what happens if that ever stops being true, because the natural
+     * failure is silent and absurd rather than loud: `NaN.toLong()` is `0`, which would put a
+     * moonrise in January 1970 on the dashboard.
+     */
+    @Test
+    fun `an impossible crossing degrades to a time inside the bracket`() {
+        val start = utc(2026, 9, 1)
+        val end = start + 600_000L
+
+        // Equal samples: no crossing to find, so the earlier instant rather than a divide by zero.
+        assertThat(MoonCalculator.interpolateCrossing(start, 0.5, end, 0.5)).isEqualTo(start)
+        assertThat(MoonCalculator.interpolateCrossing(start, 0.0, end, 0.0)).isEqualTo(start)
+
+        // Non-finite samples cannot be interpolated either, and must not become instant zero.
+        listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { bad ->
+            assertThat(MoonCalculator.interpolateCrossing(start, bad, end, 1.0)).isEqualTo(start)
+            assertThat(MoonCalculator.interpolateCrossing(start, 1.0, end, bad)).isEqualTo(start)
+        }
+
+        // Same-signed samples do not bracket a crossing; the answer is clamped into the window
+        // instead of landing outside it.
+        listOf(
+            MoonCalculator.interpolateCrossing(start, 2.0, end, 1.0),
+            MoonCalculator.interpolateCrossing(start, -2.0, end, -1.0)
+        ).forEach { instant ->
+            assertThat(instant).isAtLeast(start)
+            assertThat(instant).isAtMost(end)
+        }
+
+        // A real straddle still interpolates: halfway down from +1 to -1 is the midpoint.
+        assertThat(MoonCalculator.interpolateCrossing(start, 1.0, end, -1.0))
+            .isEqualTo(start + 300_000L)
     }
 
     @Test
