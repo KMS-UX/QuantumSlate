@@ -3,6 +3,7 @@
     android:minWidth="110dp"
     android:minHeight="40dp"
     android:updatePeriodMillis="1800000"
+    android:description="@string/widget_description_time_weather"
     android:previewImage="@drawable/widget_preview_time_weather"
     android:initialLayout="@layout/widget_time_weather"
     android:resizeMode="horizontal|vertical"

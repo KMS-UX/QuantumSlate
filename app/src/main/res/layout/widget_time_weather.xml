@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -13,7 +14,8 @@
         android:id="@+id/widget_time_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="12:00"
+        android:text=""
+        tools:text="12:00"
         android:textSize="28sp"
         android:textStyle="bold"
         android:textColor="#FFFFFF"
@@ -24,7 +26,8 @@
         android:id="@+id/widget_date_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Mon, Jan 1"
+        android:text=""
+        tools:text="Mon, Jan 1"
         android:textSize="12sp"
         android:textColor="#DDDDDD"
         android:layout_marginTop="2dp" />
@@ -42,13 +45,14 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:src="@drawable/ic_weather_placeholder"
-            android:contentDescription="Weather icon" />
+            android:contentDescription="@string/widget_weather_icon" />
 
         <TextView
             android:id="@+id/widget_weather_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="--°"
+            android:text=""
+            tools:text="--°"
             android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="#FFFFFF"
@@ -58,11 +62,12 @@
     <!-- Refresh Button -->
     <ImageButton
         android:id="@+id/widget_refresh_button"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:padding="8dp"
         android:src="@drawable/ic_refresh"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Refresh"
+        android:contentDescription="@string/widget_refresh"
         android:layout_marginTop="8dp"
         android:scaleType="fitCenter" />
 
