@@ -232,3 +232,28 @@ Known-not-implemented — please don't file these as bugs:
 | 16.10 | Device vitals panel | Battery, charging state and next alarm match the system | |
 | 16.11 | Cosmic → Sky | Zodiac wheel, moon phase and aspects render; no network needed | |
 | 16.12 | Photo frame, after granting photo access | Shows your photos, not a placeholder | |
+
+---
+
+## Step 17 — Widget states after the lens refactor (2026-12-06)
+
+*Quantum Daily and QuantumEffect now render every widget through the shared lens. The
+**content** of each widget should look exactly as it did; the **empty, loading, failed and
+permission-blocked** states deliberately look different — they are the shared state
+widgets, styled by each mode's theme, instead of a bespoke line of text per widget. Walk
+both modes, not just one.*
+
+| # | Action | Expected | Result |
+|---|---|---|---|
+| 17.1 | With keys and permissions in place, compare each page of Quantum Daily to a screenshot from before | Content identical: same fields, same order, same type | |
+| 17.2 | Same for QuantumEffect | Content identical; panel headings and corner ticks unchanged | |
+| 17.3 | Revoke calendar permission, open both modes | Calendar shows a **grant** action, not "no events" and not a crash | |
+| 17.4 | Cold launch with no cache, watch the weather widget | A loading state first, **not** "Forecast unavailable" / "NO SIGNAL" | |
+| 17.5 | Airplane mode with a warm cache, pull to refresh | Readings stay, plus "Showing last known values" | |
+| 17.6 | Airplane mode with no cache | A failure state with a **retry** that works once back online | |
+| 17.7 | Remove all RSS feeds | Quantum Daily: "No feeds yet." QuantumEffect: "NO INCOMING TRANSMISSIONS" | |
+| 17.8 | Track no flights | Quantum Daily: "No flights tracked." QuantumEffect: "NO VESSELS TRACKED" | |
+| 17.9 | QuantumEffect → Operations with no flights | The **API Budget** meter is still shown — it sits outside the widget frame on purpose | |
+| 17.10 | Track two flights in Quantum Daily | Rows read "Departs HH:MM, arrives HH:MM"; QuantumEffect reads DEPART / ARRIVE | |
+| 17.11 | Quantum Daily → Weather & Almanac | Sunrise and sunset still appear in the almanac paragraph | |
+| 17.12 | QuantumEffect → Operations | The **Cloud cover** stat bar still has a value | |

@@ -6,11 +6,12 @@
 > works now, [ARCHITECTURE.md](ARCHITECTURE.md); for where code lives,
 > [CODEMAP.md](CODEMAP.md).
 
-## Current Status: 🟢 ROUND 2 COMPLETE — Phases I–M done, APK ready for device testing
+## Current Status: 🟡 PHASE J4 DONE — all three themes on the lens, awaiting a device pass
 
-**Last verified:** 2026-09-14 — 212/212 unit, 19/19 instrumented (Pixel_10a, API 37), lint 0 errors,
-`assembleDebug` ✅, and every Round 2 item walked through on the emulator in portrait and in a
-simulated landscape tablet.
+**Last verified:** 2026-12-06 — 216/216 unit, lint 0 errors, `assembleDebug` ✅. The lens
+refactor has **not** been seen on a device; the non-content widget states changed appearance
+by design and need a walk-through. 19/19 instrumented last passed 2026-09-14 (Pixel_10a,
+API 37) and have not been re-run since.
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
@@ -18,6 +19,96 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 picture tier has not been tried from the tablet yet.
 
 Plan of record for this work: [MERGE_PLAN.md](archive/MERGE_PLAN.md), phases I–O.
+
+---
+
+## Phase J4 — all three themes on the widget lens (2026-12-06)
+
+Deferred on 2026-08-31 because the acceptance criterion was "renders identically to today"
+and the two files involved were the only device-verified surfaces in the app. Taken now
+because Cosmic has since driven the full lens on real hardware, so the lens itself is no
+longer the untested part.
+
+### What was actually duplicated
+
+`WidgetPresenter` exposes five presenters. Before this change:
+
+| Dashboard | Presenters used |
+|---|---|
+| Cosmic | weather, calendar, news, flights, nowPlaying |
+| Quantum Daily | nowPlaying only |
+| QuantumEffect | nowPlaying only |
+
+So weather, calendar, news and flights were hand-written twice more, and each copy decided
+loading / empty / failed / permission-blocked for itself. They did not agree:
+
+- The newspaper's weather printed `weatherError ?: "Forecast unavailable"` whenever the
+  reading was null — so it said "unavailable" while a first fetch was still in flight, and
+  said nothing at all when the real cause was location access being off. QuantumEffect had
+  the same shape with "NO SIGNAL".
+- Neither showed a staleness note. A failed refresh over good cached data looked identical
+  to a successful one.
+- The newspaper's flight panel rendered every tracked flight, ignoring `flightLimit`.
+- Only the news widget in Quantum Daily distinguished loading from empty from failed, and it
+  re-derived the precedence rules inline.
+
+All four widgets in both modes now go through `WidgetPresenter` + `WidgetFrame`. Content
+rendering is unchanged; the non-content states are the shared ones, which means they look
+different from before and gained a retry affordance and the staleness line.
+
+### Two additions the refactor required
+
+1. **`WidgetFrame` takes a `header` slot.** The newspaper sets headings in a serif inside a
+   ruled `PaperBox`; QuantumEffect draws them on a `QePanel` with corner ticks. Neither wants
+   the default title row, and both already draw their own — so passing an empty lambda
+   suppresses it. Cosmic is untouched: the default is the old behaviour.
+2. **`WeatherView` carries `sunrise`, `sunset` and `cloudCoverPercent` directly.** They were
+   reachable only through `observing`, which is populated for the cosmic lens alone. So the
+   newspaper's almanac and QuantumEffect's cloud-cover bar had no way to get them *through*
+   the lens and had to read `uiState.weather` — exactly the bypass the layer exists to
+   remove. A test now pins that they arrive with `observing` null.
+
+### ModeVocabulary.QuantumEffect
+
+The HUD's wording — "NO VESSELS TRACKED", "NO INCOMING TRANSMISSIONS", "NO OBJECTIVES IN
+RANGE" — was written inline in the panels, so the mode's voice was spread across widget
+bodies and could not be changed in one place. It is now a vocabulary entry like `Cosmic`,
+and a test fails if such a string reappears in a widget.
+
+### Retired modes deleted
+
+Minimalist and Data-Dense were retired on 2026-08-27 and kept "while they compile for free".
+They were referenced by nothing, and their presence made every count of "how many modes"
+wrong — the README claimed four until 2026-12-06. Deleted: both dashboards (450 lines),
+`MinimalistTypography`, `DataDenseTypography`, the unused `val Typography` alias, their
+palettes in `Color.kt`, their colour schemes and `when` branches in `Theme.kt`, and the
+`MINIMALIST` / `DATA_DENSE` enum values.
+
+Removing the enum values is safe because `enumOrDefault` matches a stored preference **by
+name and falls back** when no entry matches; nothing calls `valueOf`, and `getDefaultUiMode`
+already filtered on `isShipping`. A tablet whose prefs still say `MINIMALIST` opens on
+Quantum Daily. `isShipping` is kept — `UiMode.shipping` filters on it, and a future mode may
+be built behind it before it is navigable. `QuantumSlateTheme`'s default parameter pointed at
+`UiMode.MINIMALIST` and now points at `UiMode.default`.
+
+Net: **592 insertions, 966 deletions** across 15 files.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Unit tests | 216/216 (212 + 4 new lens tests) |
+| Lint | 0 errors |
+| `assembleDebug` | APK produced |
+| On a device | **Not checked.** See below. |
+
+**This is the part a device still has to settle.** The acceptance criterion is "renders
+identically to today", and only the *content* states can be claimed: they render the same
+fields through the same composables. The empty, loading, failed and permission-blocked states
+deliberately look different now — they are `EmptyStateWidget` / `ErrorStateWidget` /
+`WidgetLoadingIndicator` styled by each mode's Material theme, instead of a bespoke line of
+text per widget. Both modes need a walk-through with: keys present, keys absent, calendar
+permission denied, and airplane mode over warm cache.
 
 ---
 

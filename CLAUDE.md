@@ -1,7 +1,7 @@
 # CLAUDE.md — working rules for QuantumSlate
 
 Android tablet dashboard. Single Gradle module, Kotlin, Compose, MVVM, Hilt, Room.
-~24k lines of Kotlin across 127 source files. **JDK 17 only** — Gradle 8.2 / AGP 8.2
+~24k lines of Kotlin across 125 source files. **JDK 17 only** — Gradle 8.2 / AGP 8.2
 reject newer JDKs, and the failure message does not say so.
 
 ---
@@ -40,9 +40,10 @@ it in the same change. On 2026-12-06 the README still claimed four dashboard mod
 months after the pivot to three.
 
 **2. Three shipping modes: Quantum Daily, QuantumEffect, Cosmic.**
-`PreferencesManager.UiMode.shipping` is the authority. `MINIMALIST` and `DATA_DENSE` are
-retired and **referenced by nothing** — do not count them, do not extend them, do not
-"fix" them. If you are about to state a number of modes, pages or widgets, read the enum.
+`PreferencesManager.UiMode.shipping` is the authority. `MINIMALIST` and `DATA_DENSE` were
+retired in August and deleted on 2026-12-06, enum values included; a preference still
+holding one of those names falls back to `UiMode.default`. If you are about to state a
+number of modes, pages or widgets, read the enum.
 
 **3. Never state a test count, a file count or a "passes lint" from memory.**
 Counts live in CODEMAP.md, which is generated. Run the thing or cite the generated file.
@@ -77,7 +78,12 @@ log line, never a test fixture, never a commit. `local.properties` and
 ## Conventions
 
 - **Add a widget once**, in `ui/components`, and present it through `ui/lens`. A
-  `when (mode)` branch inside a widget is the thing that layer exists to delete.
+  `when (mode)` branch inside a widget is the thing that layer exists to delete. All three
+  themes go through the lens as of 2026-12-06 — none reads `uiState` to decide loading,
+  empty, failed or permission-blocked for itself.
+- **A mode's wording belongs in `ModeVocabulary`**, not in a widget body. "NO VESSELS
+  TRACKED" lived in the QuantumEffect flight panel until it became a vocabulary entry; a
+  test now fails if such a string drifts back.
 - **DTOs never leave `data/`.** Map to `domain/model` at the repository boundary.
 - **Every Hilt binding lives in `di/`.** One module per concern.
 - **A missing key or an unreachable service downgrades the output, never blanks the

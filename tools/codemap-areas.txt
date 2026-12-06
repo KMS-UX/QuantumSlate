@@ -22,12 +22,12 @@ dashboard/notification|Notification posting, permission-guarded for API 33+.
 dashboard/screensaver|DreamService so the dashboard runs as the Android screen saver.
 dashboard/ui/components|Shared widget composables. One per data kind, styled through ui/lens.
 dashboard/ui/cosmic|Cosmic mode visuals: zodiac wheel, moon phase, oracle dialog.
-dashboard/ui/lens|The widget lens: one presentation per mode, instead of a variant per widget per mode.
+dashboard/ui/lens|The widget lens: one presentation per mode, instead of a variant per widget per mode. All three themes go through it. A mode's wording lives in ModeVocabulary, never in a widget body.
 dashboard/ui/navigation|Nav host and the pager that switches modes.
 dashboard/ui/news|Full-screen news reader.
 dashboard/ui/pages|Paged dashboard: three swipeable pages per theme, two columns on a tablet.
 dashboard/ui/presence|Idle tracking, auto mode, night face.
-dashboard/ui/screens/dashboard|One file per theme. MinimalistDashboard and DataDenseDashboard are retired and unreferenced.
+dashboard/ui/screens/dashboard|One file per shipping theme. Each declares its three pages and renders every widget through ui/lens.
 dashboard/ui/screens/settings|Settings, grouped by source, with per-source status reporting.
 dashboard/ui/theme|Colour, typography and theme per mode.
 dashboard/work|WorkManager workers and scheduling for background refresh.

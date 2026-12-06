@@ -39,9 +39,11 @@ the pager renders, in enum order:
 | `QUANTUM_EFFECT` | QuantumEffect | Overview · Operations · Comms & Audio |
 | `COSMIC` | Cosmic | Sky · Readings & Day · Dispatches & Audio |
 
-`MINIMALIST` and `DATA_DENSE` are retired (`isShipping = false`). Their dashboard
-files still compile but **nothing references them** — confirmed by search, not by
-assumption. Do not extend them; do not count them when you count modes.
+`MINIMALIST` and `DATA_DENSE` were retired on 2026-08-27 and **deleted on 2026-12-06** —
+dashboards, typographies, palettes and enum values. A stored preference naming one resolves
+to `UiMode.default`, because `enumOrDefault` matches by name and falls back; nothing calls
+`valueOf`. `isShipping` stays, since `UiMode.shipping` filters on it and a future mode may
+be built behind it before it is navigable.
 
 ## The widget lens
 
@@ -52,6 +54,23 @@ frame, the wording and the type treatment for the current mode.
 
 **So: add a widget once, in `ui/components`, and present it through the lens.** A new
 `if (mode == ...)` branch inside a widget is the smell this layer exists to remove.
+
+All three themes went through the lens on 2026-12-06 (MERGE_PLAN phase J4). Before that,
+only Cosmic did: Quantum Daily and QuantumEffect used `WidgetPresenter` for now-playing
+alone and hand-wrote the rest, so weather, calendar, news and flights each carried their own
+reading of `uiState` — and each got it differently. The newspaper's weather printed
+`weatherError ?: "Forecast unavailable"` for a null reading, which announced "unavailable"
+while a fetch was still in flight and said nothing at all when the real problem was location
+access being off. Those four widgets across two modes were the duplication; it is gone.
+
+Two pieces of the lens exist because of that work:
+
+- `WidgetFrame` takes a `header` slot. The newspaper sets its headings in a serif inside a
+  ruled box and QuantumEffect draws them on a scanlined panel, so neither wants the default
+  title row; passing an empty lambda suppresses it and the mode's own container supplies it.
+- `WeatherView` carries `sunrise`, `sunset` and `cloudCoverPercent` directly. They were
+  reachable only through `observing`, which only the cosmic lens populates — so a
+  conventional mode needing sunset had to bypass the lens and read `uiState.weather`.
 
 ## Where data comes from
 
@@ -100,7 +119,7 @@ factory needs to win. Periodic work goes through `enqueueUniquePeriodicWork`.
 
 | Suite | Count | Needs |
 |---|---|---|
-| `app/src/test` | 212 `@Test` across 19 files | JVM only |
+| `app/src/test` | 216 `@Test` across 19 files | JVM only |
 | `app/src/androidTest` | 19 `@Test` across 3 files + runner | Device or emulator |
 
 Those counts are generated into [CODEMAP.md](CODEMAP.md) — read them from there
@@ -114,5 +133,8 @@ manual walk-through once failed four tests.
 - One Hilt module per concern in `di/`. Every binding lives there, nowhere else.
 - Room migrations are destructive on purpose: every table is an API cache.
 - `data/astro` is pure. No I/O, no Android types — that is why it is cheaply testable.
+- **A mode's wording lives in `ModeVocabulary`**, never in a widget body. It carries labels
+  and limits only — a mode may rename a flight, not restate it, and a test pins that by
+  comparing the same flight across all three vocabularies.
 - Retired code stays in the tree only while it still compiles for free. When it costs
-  a fix, delete it instead.
+  a fix, delete it instead — as the two retired modes were.
