@@ -1,6 +1,677 @@
 # QuantumSlate Android Dashboard - Progress Log
 
-## Current Status: 🟡 TWO-MODE PIVOT — awaiting device retest
+## Current Status: 🟢 ROUND 2 COMPLETE — Phases I–M done, APK ready for device testing
+
+**Last verified:** 2026-09-14 — 212/212 unit, 19/19 instrumented (Pixel_10a, API 37), lint 0 errors,
+`assembleDebug` ✅, and every Round 2 item walked through on the emulator in portrait and in a
+simulated landscape tablet.
+
+APK: `app/build/outputs/apk/debug/app-debug.apk`
+
+**Device test (user, 2026-09-14):** everything in Round 2 works on the tablet. The ComfyUI
+picture tier has not been tried from the tablet yet.
+
+Plan of record for this work: [MERGE_PLAN.md](MERGE_PLAN.md), phases I–O.
+
+---
+
+## Round 2 · Phase M — Test pass & handoff (2026-09-14)
+
+| Check | Result |
+|---|---|
+| Unit tests | ✅ 212/212 (+9 `IllustrationTest`: chain order and policy, checkpoint choice, workflow graph, scene brief, `LocalCleartextGuard` address ranges) |
+| Instrumented | ✅ 19/19. The first run failed 4 tests because the walk-through had left "open in QuantumEffect" in the app's prefs; the test runner now also resets the start theme, so leftover data cannot break the suite again. |
+| Lint | ✅ 0 errors (115 warnings, unchanged kinds) |
+| Portrait walk-through | ✅ All 9 pages (3 themes × 3 pages) render, no crash in the crash buffer |
+| Landscape walk-through | ✅ Same 9 pages at 2424×1080 / 280 dpi: two columns on every page, nothing clipped. Emulator rotation and density restored afterwards. |
+| APK | ✅ `app/build/outputs/apk/debug/app-debug.apk` (25.7 MB) |
+
+### To verify on the tablet (not possible on the emulator)
+
+1. **AeroDataBox:** paste a key in Settings → Flights, then track a flight.
+2. **Model-written text:** with a Gemini key or a local model, check that the Morning Edition and the Galactic Wire say "Gemini" or "local model" instead of "offline".
+3. **ComfyUI from the tablet:** start ComfyUI on the PC with `--listen`, enter `http://<PC address>:8188` in Settings → Galactic Wire pictures, and press **Draw today's picture again**. The status line says which tier drew it and why others were skipped.
+4. **Local model over plain HTTP:** this was broken before L4 (see below) and should now work.
+5. **Screen saver and keep-screen-on** on real charging and docking.
+
+---
+
+## Round 2 · Phase L — Bigger bets (2026-09-14)
+
+| # | Status | Notes |
+|---|---|---|
+| L1 Photo frame | ✅ | Settings → **Photo frame**: the system folder picker grants access to one folder (persisted; no storage permission; nothing leaves the device). Photos from the folder and one level of subfolders, shuffled, re-listed every 30 min; cross-fade with a slow pan/zoom; interval 15 s / 30 s / 1 min / 5 min. On each theme's third page ("From the Photo Desk" in newsprint grey, "Visual feed", "Observations"). **Photos as the screen saver** shows a full-screen slideshow with a small clock that moves corner to corner every minute. Verified: picker → allow → "4 photos" → frame in all three themes. |
+| L2 AeroDataBox | ✅ (needs a key to verify live) | Settings → Flights → **Provider**: aviationstack (100/month) or AeroDataBox (400 units, status lookup is Tier 2 = 2 units → ~200/month; HTTPS; gates, terminals, revised times; personal use) via **API.Market** (`x-api-market-key`) or **RapidAPI** (`X-RapidAPI-Key` + host). Paths, headers and fields taken from AeroDataBox's own OpenAPI specs; both gateways answer the real path (API.Market 400 "no key", RapidAPI 401). Separate key and separate monthly count per provider (aviationstack's existing count kept); requests spaced 1.1 s for the 1 req/s limit; 204 → not found, 401/403 or a key message → auth failed, 429 → quota. |
+| L3 Galaxy news | ✅ | **Galactic Wire** on QuantumEffect's third page: five fictional stories a day, one per desk (Factions, Limbo Traffic, Trade, Flux & Science, The Street), set in the Quantum Effect universe as defined by that game's `QE_DESIGN_BIBLE.md` and `data/factions.lua` (Quantum Limbo, flux storms, corruption and stabilizers, quantumizing, the seven factions). Written through the insight chain as JSON (parsed defensively; prose falls back); offline edition assembled from setting-true templates seeded by the date. One model call a day at most. Opens in the news reader under its own title; labelled "Fiction · Quantum Effect universe". |
+| L4 Illustrations | ✅ | One lead picture per Galactic Wire edition, kept as a file (`files/galactic_wire/`), captioned with who drew it. The chain is tried in order: **ComfyUI on the user's PC** (free; SDXL/SD1.5 checkpoint graph via `/prompt` → `/history` → `/view`; picks a checkpoint automatically, skipping refiners and 3D models) → **Gemini `gemini-2.5-flash-image`** (paid; off by default; monthly cap 10/30/60, counted before sending) → **on-device pixel scene** (skyline, planet, flux storm, Quantum Boy on a rooftop, scanlines; always works). Follows the Cosmic insight policy: "No AI" draws on-device only. It also shows in the reader above the lead story. Settings → **Galactic Wire pictures**. |
+
+### L4 — how it was verified
+
+- **On-device tier:** drew first because ComfyUI was not configured, and showed with an "ART · ON-DEVICE" caption.
+- **ComfyUI tier:** ran live against this PC's ComfyUI through the emulator's host alias `http://10.0.2.2:8188`. It chose `sd_xl_base_1.0.safetensors` by itself and drew sealed archive doors for "Aurelian Order closes its archives…" in about a minute. The picture showed in the panel ("ART · YOUR PC") and in the reader.
+- **Bug found by the live test:** `HttpUrl` adds a trailing slash, so requests went to `//object_info` and got a 404. The reason shown was only "IllegalStateException". Fixed, and reasons now carry the message.
+- **Gemini tier:** not called live, because it is paid and there is no key on the emulator. Its logic is covered through the chain tests.
+
+**Latent bug fixed on the way:** the network security config blocked all plain HTTP, so the existing **local-model tier could never reach `http://…:11434`**. Plain HTTP is now allowed only to the user's own network (private, loopback, link-local and unique-local addresses, single-label and `.local`/`.lan`/`.home.arpa` names). This is enforced in code by `LocalCleartextGuard` on every HTTP client, including Coil's. Android's config can't express address ranges, so the guard does it.
+
+Recommendation history: Gemini image generation has **no free tier** (checked against Google's pricing page; an earlier plan wrongly said it did). That is why it is opt-in and capped.
+
+**Build state:** 203/203 unit (+5 `AeroDataBoxMapperTest`, +5 `GalacticWireTest`) · 19/19 instrumented · lint 0 errors · `assembleDebug` ✅
+Test runner now also disables night dim (a run after 22:00 met the night face).
+
+**Not verified:** a live AeroDataBox lookup (no key); a model-written Galactic Wire (no key on the
+emulator — offline edition shown).
+
+---
+
+## Round 2 · Phase K — Richer content (2026-09-14)
+
+| # | Status | Notes |
+|---|---|---|
+| K1 Open-Meteo weather | ✅ | **No API key any more.** Current conditions, "feels like", next 24 h (strip every 3 h), 6 days, chance of rain, UV, European AQI + PM2.5, sunrise/sunset. Forecast and air quality fetched in parallel; air quality failing never costs the forecast. City lookup via Open-Meteo place search, cached; device fixes named with the platform geocoder. OpenWeatherMap client, response type, test and Settings key removed; weather needs no key in the source status. CC BY 4.0 attribution on every detailed weather view and in Settings. Room v5 (cache only). |
+| K2 Calendar timeline | ✅ | Today and tomorrow in running order, all-day first; the event in progress or next up is the focus with a live countdown ("now · 24 min left", "in 1 h 50 min"; HUD "T-01:20"/"T+00:11"). Past events faded/struck. Compact form on each theme's first page. |
+| K3 Quantum Boy dances | ✅ | Nine frames extracted from `QuantumBoyJumpingJacks.png` (panel rules painted out at measured coordinates, keyed with the sprite skill's walk-and-agreement dekey, eroded to cut 1-px rule traces, body + halo kept, row 2 scaled up to match row 1's body height), `quantum_boy_dance_1..9`. Loops at ~6 fps only while something is playing and animations are on; stepped frames, no crossfade. |
+| K4 Morning Edition | ✅ | Quantum Daily "Morning/Afternoon/Evening Edition" (italic lede), QuantumEffect "Briefing" (SITREP), Cosmic "Today's/Tonight's Almanac". Built only from cached weather, calendar, headlines and next alarm; the prompt lists the facts, forbids anything else, and quotes headlines as data with an explicit do-not-follow note (feed titles are untrusted text). New general `InsightProvider.write()` — model tiers send the prompt, the device tier composes offline — so it always has an edition. Cached per theme per part of day (≤3 model calls per theme per day; none on "No AI"); refresh button forces a new one. |
+| K5 Bedtime & next alarm | ✅ | Next alarm from any clock app (`AlarmManager.nextAlarmClock`, no permission), updated on change: "Alarm 06:30 · wake in 7 h 20 min" on each theme's first page. **Night face** (Settings → Display, on with night dim): during the night window only a warm dim clock, date and next alarm on black, drifting a few dp each minute against burn-in; a tap shows the dashboard for two minutes. |
+
+### Found along the way
+
+- Forecast days are labelled by position, not date: Open-Meteo's days start at midnight *in the
+  forecast's own time zone*, so for a city in another zone the first day read as yesterday.
+- Compose UI tests run effects on a virtual clock, so `Thread.sleep` never advances a
+  `delay()` — the night face could not be shown from a test and was verified in the real app.
+
+### Verified on the emulator (real data: London forecast, a test calendar, an alarm 7 h ahead, a playing session)
+
+All three themes' pages 1–2 with forecast, air quality, timeline + countdown, editions (offline tier:
+no Gemini key or local model on the emulator), alarm lines, dancing mascot; the night face and tap
+to wake. Test calendar removed afterwards.
+
+**Build state:** 193/193 unit (+7 `OpenMeteoMapperTest`, +5 `DayTimelineTest`, +6 `MorningEditionTest`, +1 chain `write` test; −8 retired `WeatherResponseTest`) · 19/19 instrumented · lint 0 errors · `assembleDebug` ✅
+
+**Not verified:** a Gemini- or local-model-written edition (no key on the emulator — the prompt and
+fallback are unit-tested); the Settings weather **Test** button against Open-Meteo on the device.
+
+---
+
+## Round 2 · Phase J — Pages, time of day, two columns + device vitals (2026-09-14)
+
+| # | Status | Notes |
+|---|---|---|
+| J1 Three pages per theme | ✅ | Quantum Daily: **A Front Page · B Weather & Almanac · C Reading Room** (full masthead on A, running heads inside). QuantumEffect: **Overview · Operations · Comms & Audio**. Cosmic: **Sky · Readings & Day · Dispatches & Audio**. Page dots on the right edge; swipe up/down past a page's end to turn it (left/right still changes theme; the first page still pulls to refresh). |
+| I3 Two columns | ✅ | One shared `PagedDashboard`: at ≥720 dp wide, consecutive left/right sections pair into columns, full sections span. Verified on a simulated landscape tablet (≈1385 dp). QuantumEffect panels fill their column; Cosmic's wheel is capped at 440 dp so it fits landscape height. |
+| J2 Auto-rotation | ✅ | Settings → Display → **Cycle pages** (on), every 1/2/5/10/15 min (5). Advances only after a full quiet interval since the last touch *and* the last change; never while the news reader is open. Verified: an untouched dashboard moved Overview → Operations after one minute. |
+| J3 Theme by time of day | ✅ | Settings → Display (on). Quantum Daily sunrise→noon, QuantumEffect noon→sunset, Cosmic after sunset. Sun times computed on the device from location, else from the cached forecast, else 06:30/18:30; Settings shows today's timetable and its source. Applied at launch (verified: opened in QuantumEffect at 16:33); afterwards switches only at a boundary, after 60 s idle. A manual swipe holds until the next boundary, and survives rotation. |
+| + Device vitals | ✅ | Battery (level, charging, temperature), free storage, connection type/strength/internet reachability, uptime — no permissions. Quantum Daily "The Household Report", QuantumEffect "Systems" HUD meters, Cosmic "Instrument Status". |
+
+### Two crashes, both fixed at the cause
+
+- **SlotTable `ArrayIndexOutOfBounds` on launch.** Initially read as a `VerticalPager` bug (the
+  first stack pointed into its measure pass); removing the pager showed the real cause — a
+  `return@Column` inside an inline layout lambda in the weather box, which this Compose compiler
+  mis-groups. Rewritten without early returns. The custom page switcher stayed: it is smaller,
+  needs no experimental API, and hands overscroll to pull-to-refresh deliberately.
+- **Sunrise one day late.** The `ceil` form of the solar-day step picks the next day at a Julian
+  noon; the London midsummer test caught it (now within 5 minutes of the almanac).
+
+### Tests
+
+- `ScheduleTest` (10): rotation timing and blocking, time-of-day slots incl. a no-afternoon winter
+  day, manual override, London sun times, polar day, vitals formatting.
+- Instrumented runner now turns time-of-day theming and rotation off, so on-screen assertions do
+  not depend on the emulator clock. Now Playing tests open page 3 first.
+
+**Build state:** 182/182 unit · 19/19 instrumented · lint 0 errors · `assembleDebug` ✅
+
+**Not verified on a device:** real sunrise/sunset switching across a boundary (unit-tested, and the
+launch-time switch was seen); a physical landscape tablet (simulated by rotation + density).
+
+---
+
+## Round 2 · Phase I — Tablet foundations (2026-09-14)
+
+Plan and decisions for the round are in ROADMAP.md → "Round 2 — Tablet & enrichment".
+
+| # | Status | Notes |
+|---|---|---|
+| I1 Keep screen on | ✅ | Settings → Display: **While charging** (default) / Always / Never. Verified on the emulator on AC power: Android reports QuantumSlate holding the screen. |
+| I2 Night dim | ✅ | Default 22:00–07:00, editable. Lowers this app's window brightness and adds a scrim; the first tap only brightens it for two minutes (so it never presses a hidden button). Verified with a forced window. |
+| I3 Two-column landscape | ➡️ moved into J1 | Both restructure the same dashboard code; doing them apart would refactor it twice. |
+| I4 Screen saver | ✅ | `DashboardDreamService`, listed under Android's Display → Screen saver; the Display card links there. Opts out of the system clock/complications overlay. Verified: previews and renders without crashing. |
+| I5 Flights over HTTPS | ✅ | aviationstack now serves the free plan over TLS (checked: the HTTPS endpoint answers with key errors, not a plan restriction). Base URL switched and the cleartext exception deleted — **no host is exempt from HTTPS now**. `https_access_restricted` maps to a plain message. **Needs the device:** confirm a lookup with the real key. |
+
+### Screen saver: three things a service does not have
+
+The dashboards were written for an activity. Running them in a `DreamService` crashed three
+ways, each fixed at the root rather than special-cased:
+
+1. `hiltViewModel()` requires an activity context. Dashboards now call `dashboardViewModel()`,
+   which uses Hilt normally and a factory provided by the screen saver otherwise.
+2. Permission buttons need an activity-result registry; the screen saver provides an inert one
+   (it takes no touches, so nothing is ever launched).
+3. `QuantumSlateTheme` cast its context to `Activity` to tint the status bar; it now skips that
+   when there is no activity.
+
+The emulator's screen-saver *preview* is blurred by SystemUI — the built-in Clock screen saver
+is blurred identically — so the rendering was judged on content, not sharpness.
+
+**Build state:** 172/172 unit (+5 `DisplayPolicyTest`) · lint 0 errors · `assembleDebug` ✅
+
+---
+
+## Full screen and the news reader — 2026-09-14
+
+Device feedback on the previous build: **Now Playing works** (Spotify, with album art) and
+**RSS works**. Requested: full screen, and a way to read more than the few headlines a widget
+shows.
+
+### Full screen
+
+- Status bar and navigation buttons hidden ("immersive sticky": swipe in from an edge to show
+  them briefly; they hide again on their own). Re-applied whenever the window regains focus,
+  because Android restores the bars after any dialog, the shade or another app.
+- Content may use the camera-cutout strip; dashboards now pad with `safeDrawing` insets
+  (bars + cutout) instead of `systemBars`, so nothing lands under a punch-hole camera.
+- **Settings → Appearance → Full screen**, on by default, applies immediately.
+
+### News reader
+
+- Every mode's headlines are tappable and open the article; a **"All N headlines ›"** link
+  (QuantumEffect: "Open all N transmissions", Cosmic: "All N dispatches") opens a scrollable list.
+- The reader is one overlay hosted above the pager, styled by the current mode (newsprint grey
+  images in Quantum Daily, HUD colours in QuantumEffect, amber on night in Cosmic). It sits outside
+  the pager's gesture surface, so reading never swipes modes or opens the widget sheet. Back
+  returns article → list → dashboard.
+- Article view: publisher and age, headline, picture, the feed's text as paragraphs, previous and
+  next headline, and **Read full article** in a Custom Tab (in-app browser sheet; back returns).
+  When a feed carries only a teaser, the view says so rather than implying that is the whole story.
+- Parser: pictures from Media RSS, image enclosures, `itunes:image`, or the first `<img>` in the
+  body (resolved against the article link); the fuller of `content:encoded`/`content` and
+  `description` with paragraph breaks kept; up to 20 entries per feed, 60 kept for the list.
+  Entity decoding order fixed (`&amp;` last). Relative times now read "37 min ago" rather than "0h ago".
+
+### Verified
+
+Emulator: full screen with no bars; reader list and article in all three modes with real NYT
+images; Custom Tab intent reaches the browser (the emulator's Chrome stops on its own first-run
+terms screen, not accepted). 167/167 unit (+6 parser) · 19/19 instrumented · `assembleDebug` ✅
+
+**Not verified:** a tablet with a camera cutout in landscape; http-only feed images (blocked by the
+HTTPS-only network policy, so such articles show without a picture).
+
+---
+
+## Now Playing replaces Spotify — 2026-09-13
+
+User decision: **read on-device media sessions (any app), widened to cover radio**, rather than
+host an HTTPS redirect page for Spotify sign-in. Playback location: "a mix of both" — music
+played on the tablet, and Spotify on another speaker when the tablet's Spotify app controls it.
+
+### What changed
+
+- **Source:** `data/media/NowPlayingRepository` follows Android's active media sessions — push,
+  not poll, so no network, key, account, background work or quota. It picks a playing session
+  over a paused one (a paused one is shown only when nothing plays, so it can be resumed), and
+  exposes play/pause, previous, next, and the playing app's launcher.
+- **Permission:** Android lists other apps' sessions only to an enabled notification listener.
+  `MediaNotificationListener` exists for that grant and reads no notifications. Settings has a
+  **Now Playing** card that opens QuantumSlate's own switch directly (list screen as fallback),
+  says plainly that Android's warning covers all notifications, and explains the **Android 13+
+  "restricted setting"** block that sideloaded APKs hit (App info → ⋮ → Allow restricted settings).
+- **Radio:** live streams show no progress bar ("● LIVE SIGNAL" / "Broadcasting live"); the common
+  radio form "Artist - Title" in a single title field is split only when no artist is given.
+- **All three modes render it:** Quantum Daily gains an **On the Wireless** column (monochrome art;
+  shown only when there is something to print), QuantumEffect's **Audio** panel (pixel-sharp art,
+  ticking stat bar), Cosmic's **Cosmic Audio** frame. Tapping the title opens the source app.
+- **Removed:** Spotify OAuth (`data/remote/spotify/`), `SpotifyRedirectActivity` and its
+  `quantumslate://` intent filter, `SpotifyRepository`, the Spotify Web API service and models,
+  Spotify polling in the worker and real-time service, and the unused `androidx.browser` dep.
+  The `spotify_track` Room table and the `SPOTIFY` widget id stay, so stored layouts survive.
+- **Manifest:** a `<queries>` launcher intent so the playing app can be named and opened on
+  Android 11+.
+
+### Found along the way
+
+- **No instrumented test had actually run on this emulator.** Espresso 3.5.1 calls a hidden
+  `InputManager.getInstance` that API 36+ removed, so every Compose UI test failed before
+  reaching the app. AndroidX Test bumped to runner/rules 1.7.0, ext-junit 1.3.0, Espresso 3.7.0.
+- Then **every activity test crashed on launch**: `MainActivity` now schedules work, and the Hilt
+  test application never initialised WorkManager. `HiltTestRunner` initialises it.
+- Five older instrumented tests had drifted from the app (two modes → three; retired modes now
+  fall back to the default; the mode indicator moved outside the scroll area; an unsynchronised
+  back press). Updated to the current behaviour — the app was checked by hand first; it was right.
+- **TextButtons used the system font** in all shipping modes (`labelLarge` was never defined).
+  Defined per mode, which fixes Save/Cancel/"Android settings"/"App info" everywhere.
+- Cosmic and Quantum Daily had no bottom clearance, so the last row's controls — now Now
+  Playing — sat under the pinned mode indicator at full scroll. Added, as QuantumEffect had.
+
+### Verified
+
+- Emulator: grant flow from the dashboard prompt → Settings card → system switch → back shows
+  **On**, no crash. A real `MediaSession` (live radio, then a timed track with art) rendered in
+  all three modes, screenshots checked.
+- `NowPlayingSessionTest` (instrumented): a published session appears on the dashboard and the
+  **Pause button reaches the session's callback**.
+- `NowPlayingTest` (unit, 11): session choice, radio title splitting, position extrapolation.
+
+**Build state:** 161/161 unit · 19/19 instrumented (API 37 emulator) · lint 0 errors · `assembleDebug` ✅
+
+**Not verified:** a real third-party player or radio app on the device (the emulator's Chrome and
+YouTube Music need their terms accepted on first run, which was not ours to accept), and the
+Android 13+ restricted-setting path, which only a sideloaded install triggers.
+
+---
+
+## Device Round — RSS, flights, Spotify, 2026-09-13
+
+### RSS: no feed had ever loaded — fixed and verified
+
+`ApiClient.getRssApiService(feedUrl)` built a Retrofit client per feed with **the feed URL as
+its base address**. Retrofit requires a base address to end in `/`; feed URLs essentially
+never do (`https://www.aljazeera.com/xml/rss/all.xml`). Building the client threw before any
+request was made, and `fetchAndCacheNews` handled only `onSuccess`, so the failure vanished and
+the widget showed nothing. Confirmed on the emulator: with feeds configured, a refresh
+produced **no HTTP request at all**.
+
+`FeedFetcher` now fetches feeds with OkHttp directly, follows redirects, sends a browser-like
+User-Agent, and parses with external entities disabled (feed URLs are user-supplied, so XXE is
+a real concern). Per-feed failures are collected and shown ("aljazeera.com: HTTP 403") instead
+of an empty widget. The Retrofit path was removed so it cannot be reused.
+
+**Verified:** Al Jazeera and NYT both `200`, real headlines rendered.
+
+### Flights: "two per refresh" not reproduced — but a real quota leak found
+
+Measured on the emulator: **one request per refresh per tracked flight**, and the in-app
+counter matched the requests made exactly (3 made, 3 counted). No code path doubles a request.
+
+The leak: a **failed** lookup (unknown flight, rejected key) caches nothing, and
+`FlightPollingPolicy.shouldPoll(null)` treats an uncached flight as never fetched — so it was
+retried on every refresh and, now that background updates actually run, every 15-minute tick.
+Up to 96 requests a day for an answer that cannot change.
+
+Fixed: failures record a retry time (`retryDelayAfter`: 6h for not-found or rejected key, 12h
+for exhausted quota, 15 min for network trouble); automatic refreshes honour it, an explicit
+refresh still goes through, and saving a new key clears it. **Verified:** one request at launch,
+then three refreshes spent zero (previously one each, indefinitely). Flight failures are also
+surfaced instead of showing an empty widget.
+
+A **recent-requests log** now appears on the Flights card in Settings — each entry records the
+time, flight and trigger ("dashboard refresh", "flight refresh button", "background update") —
+so a quota that drops unexpectedly on the device can be traced to a specific action.
+
+**Still open:** why the device shows two. Candidates in order: two flights tracked (legitimately
+two per refresh); a failing flight retried by more than one path (fixed above); or
+aviationstack's own dashboard counting differently from requests made. The log will say which.
+
+### Spotify: sign-in cannot work as built
+
+Two problems. **Connect is disabled until a Client ID is saved**, which is why tapping it did
+nothing, and the screen did not say so. More fundamentally, **Spotify no longer accepts our
+redirect**: its current rules allow only HTTPS or a loopback address, and custom schemes such as
+`quantumslate://spotify-callback` are reported rejected as "insecure redirect URI" since April
+2025. No configuration on the user's side can fix that. Replaced — see the next section.
+
+**Build state:** 149/149 unit tests (+5 `FlightRetryPolicyTest`) · lint clean · `assembleDebug` ✅
+
+---
+
+## Settings Redesign — 2026-09-13
+
+User decisions: **status + source cards**, **styled to match the mode it was opened from**,
+**feeds and flights managed in Settings**. Every flow below was driven on the Pixel_10a
+emulator, not just compiled.
+
+### Structure
+
+Organised around "why isn't this widget working, and how do I fix it?":
+
+1. **Sources** — one status row per source (Ready / Needs attention / Not set up) with a
+   one-line reason; tapping a row scrolls to its card. Headline counts only real problems, so
+   unused optional sources do not read as faults.
+2. **Source cards** — Weather (key, device-location or city, a real **Test** through the same
+   resolver the dashboard uses), Calendar, Flights (key, request budget, tracked list with
+   remove), News (feed list with remove), Spotify.
+3. **Cosmic insight**, **Appearance**, **Updates**, **About** (version, budget, clear cache,
+   remove all keys — both behind confirmation).
+
+Row titles use the mode's own vocabulary (`ModeVocabulary`), so in the cosmic mode the rows
+read "Observing Conditions", "Missions", "Dispatches" — matching the widgets they fix.
+
+### Styling without the multiplier
+
+Settings follows the mode it was opened from. Every control is written **once**, against the
+colours and typography `QuantumSlateTheme` already provides per mode; `SettingsStyle` carries
+only what a colour scheme cannot express — the card frame (newspaper double rule, HUD
+`QePanel`, night card) and status colours. Adding a mode means one `settingsStyleFor` branch.
+
+### Defects fixed as part of it
+
+| Defect | Fix |
+|---|---|
+| **`scheduleUpdates()` had no caller** — update mode never applied | `MainActivity` calls `ensureScheduled()` (KEEP, so recreation does not restart the period); Settings calls `reschedule()` (CANCEL_AND_REENQUEUE) on mode or time change |
+| "Daily" was a one-shot request | All modes are periodic work; daily is 24h with an initial delay to the chosen time |
+| **No city field existed** | City field added; persists and feeds `WeatherLocationResolver` |
+| Free-text time, `split(":").map { it.toInt() }` | Material time picker; `parseDailyTime` falls back on any malformed stored value |
+| **Dark Mode affected no shipping mode** (only retired Minimalist had a dark palette) | Control removed rather than relabelled |
+| Endpoint and model name masked as passwords | Non-secrets shown in full; only keys and tokens are masked, with a show toggle |
+| Raw enum names, "Select option" dialog | Human labels with battery cost per update mode |
+| `←` text back button | `IconButton`, 48dp, "Back" |
+| "Grant access" dead after two denials | Every permission prompt also offers "Android settings" |
+| Edit dialogs opened unfocused | Field focused on open |
+
+### Two more crashes, found only because the scheduler was finally wired
+
+Real-time mode had never run, so neither had fired:
+
+1. **`CannotPostForegroundServiceNotificationException`** the first time real-time started.
+   `createNotificationChannels()` **had no caller** — no channel had ever existed, so beyond
+   this crash every notification the app posted (flight delays, weather warnings) was silently
+   dropped. Channels are now created in `QuantumSlateApplication.onCreate()`, and again in the
+   service before `startForeground`.
+2. **`ForegroundServiceStartNotAllowedException`** risk: starting the service is now
+   `startIfAllowed`, which returns false instead of crashing when Android refuses a
+   background start.
+
+The battery-cost notice was also invisible: posted before the notification permission was
+granted (never re-shown), and deferred up to 10s by Android 12+. Choosing "Every minute" now
+requests `POST_NOTIFICATIONS`, re-applies the mode on grant, and the notice uses
+`FOREGROUND_SERVICE_IMMEDIATE`. **Verified visible in the shade.**
+
+### Verified on the emulator
+
+Crash state recreated → Settings opens with the keys-reset notice · all three modes render
+in style · status row jumps to its card · feed removed → "No feeds" · city saved and survives a
+force-stop · "Every minute" → permission dialog → service running → notice visible ·
+"Once a day" → service stopped · no entries in the crash buffer throughout.
+
+**Build state:** 144/144 unit tests (+21 `SourceStatusTest`, covering every branch and the
+malformed-time cases that used to crash) · lint clean · `assembleDebug` and
+`assembleDebugAndroidTest` ✅
+
+---
+
+## Settings Crash — root cause found, 2026-09-13
+
+Reported on the physical device: crash on opening Settings, and on tapping "grant access".
+USB debugging was unavailable, so the crash was **reproduced on the Pixel_10a emulator by
+recreating the device's likely state** rather than guessed at a third time.
+
+### Root cause
+
+`javax.crypto.AEADBadTagException` in `EncryptedSharedPreferences.create()`.
+
+The credentials file's keyset is sealed by a key in the AndroidKeyStore. That key is bound to
+the install: never backed up, destroyed on uninstall. Auto Backup *does* restore the
+preferences file onto a reinstall. The restored file cannot be decrypted, `create()` throws,
+and because a failed `lazy` retries on every access, **every read of any key crashes for as
+long as the file exists**.
+
+Reproduced exactly: save a key, copy the file off, uninstall, reinstall, restore the file,
+open Settings. Trace:
+
+```
+AEADBadTagException
+  at EncryptedSharedPreferences.create
+  at PreferencesManager.getEncryptedPrefs
+  at PreferencesManager.getSpotifyRefreshToken
+  at SpotifyAuthManager.isConnected
+  at SettingsViewModel.refreshSpotifyState
+  at SettingsScreen.kt:55  (LaunchedEffect)
+```
+
+The 2026-08-28 fix had wrapped `loadSettings()` — but a `LaunchedEffect` added in Phase C
+reads the same store a moment later, outside that guard. Per-call-site guarding had already
+failed once, which is why this fix moves to the source. The earlier advice to uninstall before
+installing is the likeliest trigger on the device.
+
+### Fix
+
+1. **`PreferencesManager` opens the encrypted store defensively.** On failure it deletes the
+   undecryptable file and the master key and creates a fresh store. Nothing in such a file is
+   recoverable, so keys are lost, but the app no longer crashes. `credentialsWereReset`
+   records that it happened. If the keystore is unusable even with a fresh key, secrets fall
+   back to app-private storage and `credentialsStoredUnencrypted` is set, to be surfaced in
+   Settings rather than degraded silently.
+2. **The trigger is removed.** `data_extraction_rules.xml` (Android 12+) and
+   `backup_rules.xml` (11 and below) exclude the credentials file from cloud backup and device
+   transfer. A reinstall now starts cleanly without keys.
+
+**Verified on the emulator against the exact crashing state:** Settings opens, the store is
+rebuilt, a newly saved key survives a force-stop.
+
+### Also fixed: Settings unreachable from two of three modes
+
+Quantum Daily (the default launch mode) and QuantumEffect applied no window insets. Their
+Settings gear sat at y 95–158, under the status bar, where the system takes the touch.
+`systemBarsPadding()` added to both; gear now at y 237–300 and Settings opens from all three
+modes. This was step 2 of the previous session's recommendations.
+
+### Found during the Settings review, not yet fixed
+
+Held for the redesign because they rebuild those same sections:
+
+| Defect | Effect |
+|---|---|
+| `UpdateScheduler.scheduleUpdates()` **has no caller** | Update frequency does nothing; background sync and the real-time service have never run |
+| `saveLocation()` **has no caller** | No city field exists, yet the weather error and SETUP_GUIDE both tell the user to set one |
+| Auto-update time is free text, parsed with `split(":").map { it.toInt() }` | Latent crash on any value like `8` or `8am`, reachable once the scheduler is wired |
+| Local model endpoint and model name use the masked key field | A URL and `llama3.2` display as `••••••` |
+| Dropdowns show raw enum names under "Select option" | `REAL_TIME`, `AUTO` |
+| Back button is a `←` text glyph | No 48dp target, no accessible label |
+| Fallback `SettingsUiState` defaults to `UiMode.MINIMALIST` | A retired mode |
+
+**Build state:** 123/123 unit tests · lint clean · `assembleDebug` ✅
+
+---
+
+## Phases I–N — CosmicDaily merge (2026-08-31)
+
+Third shipping mode added, plus the layer that makes a fourth cheap.
+
+### Phase I — Ephemeris
+
+`data/astro/`: `AstroMath`, `SolarCalculator`, `MoonCalculator`, `PlanetaryCalculator`,
+`Zodiac`, `AspectCalculator`, `CompatibilityCalculator`, and `EphemerisRepository`. Planetary
+positions from JPL approximate Keplerian elements; the Moon and Sun from Meeus. Everything
+computed on the device — no key, no network, no model.
+
+CosmicDaily's astrology could not be ported: its positions, phases, aspects and all twelve
+horoscopes were literals frozen on the day it was generated. Only its derived functions were
+real, and those were reimplemented against computed inputs.
+
+**32 tests**, anchored on things that cannot be misremembered: equinoxes and solstices are
+*defined* as solar longitudes 0/90/180/270; total solar eclipses are exact Sun–Moon
+conjunctions; Mercury can never appear more than ~28° from the Sun. That last one is the real
+test of the heliocentric-to-geocentric conversion — a longitude spot-check would not catch a
+wrong Earth subtraction, but that bound breaks immediately.
+
+Two bugs the tests caught:
+
+- **Lunar series coefficients were 1000× too large.** Meeus tabulates them in units of 10⁻⁶
+  degrees; they were entered as degrees. Every eclipse anchor failed until corrected.
+- **The mean-motion test was itself wrong.** Sampling geocentric longitude annually aliases
+  against Jupiter's 399-day synodic period, producing a 0.55°/yr phantom bias. Lengthened the
+  baseline to 1850–2050 so the parallax residual averages out.
+
+Tolerance held at ±0.5° of ecliptic longitude throughout.
+
+### Phase J — Presentation lens
+
+`ui/lens/`: `ModeVocabulary`, `WidgetPresentation`, `WidgetPresenter`, `WidgetFrame`.
+
+This is the answer to why Minimalist and Data-Dense were retired on 2026-08-28. The data layer
+was never the problem — one `DashboardViewModel` and one `DashboardUiState` have always fed
+every mode from a single fetch per source. The cost was that each dashboard re-implemented
+every widget's loading, empty, error and permission branches inline, and they drifted.
+
+`WidgetPresenter` is pure: `(DashboardUiState, ModeVocabulary) -> presentation`, no I/O, no
+Compose, unit-testable. `WidgetFrame` renders every non-content state once.
+
+Also collapsed `WidgetType` and `DashboardWidget`, two parallel enums over the same seven
+widgets, into one.
+
+**J4 was deliberately not done.** Re-pointing the two existing dashboards at the lens is the
+payoff, but its acceptance criterion is "renders identically to today" and those two files are
+the only device-verified surface in the app. Deferred to a session with a device. The lens is
+proven instead by the cosmic mode, which is built entirely on it.
+
+### Phase K — Cosmic mode
+
+`UiMode.COSMIC` added; `DASHBOARD_MODES`, `ModeIndicator` and the swipe gesture all derive
+from `UiMode.shipping` and picked it up with no change. One branch in `DashboardPager`.
+
+New: `CelestialZodiacWheel` (Canvas, bodies at computed longitudes, aspect chords weighted by
+orb), `MoonPhaseVisualizer` (terminator drawn as a projected ellipse, not two offset circles),
+`CosmicDashboard`, a cosmic palette and type scale.
+
+The dashboard contains **no state branches of its own** — every one belongs to `WidgetFrame`.
+It is roughly a third the length of the two dashboards that predate it.
+
+Weather gained `clouds` and `sys.sunrise/sunset`, parsed from the response the app was already
+fetching — the cosmic "observing conditions" reading costs zero additional requests. Schema
+v3 → v4, destructive, consistent with existing precedent.
+
+### Phases L, M, N — The insight chain
+
+`data/insight/`: `InsightProvider` and typed `InsightResult`, then three tiers —
+`TemplateInsightProvider` (device), `GeminiInsightProvider` (cloud),
+`LocalLlmInsightProvider` (OpenAI-compatible server on the LAN) — walked by
+`ChainedInsightProvider`.
+
+**The deterministic tier was built first, before either model tier existed.** Built the other
+way round it would have degraded into an "AI unavailable" placeholder. It composes readings by
+slot-filling grammar over the *computed* sky — the sign's ruler, where that ruler sits, which
+aspects are within orb of it, the lunar phase — with scores derived from aspect harmony and
+seeded so they do not reshuffle on refresh. Because its inputs are the real chart, it cannot
+invent a trine, which a model can.
+
+The decisive fix over CosmicDaily's implementation: **typed results**. Its client caught every
+exception and returned the error text *as the oracle's answer*, so no caller could distinguish
+success from failure and no second tier could ever have run. `InsightResult.Unavailable` is
+the precondition for the whole fallback. Cloud timeouts cut from 60s to 10s — with two working
+tiers underneath, a minute of spinner is worse than no fallback.
+
+The Gemini key moved to `EncryptedSharedPreferences`. CosmicDaily supplied it through the
+secrets Gradle plugin, which bakes it into `BuildConfig` and ships it inside the APK; this app
+still ships with no keys.
+
+**15 tests** covering the fallback order, the privacy policy switch (a disallowed tier is never
+*contacted*, not merely ignored), a tier that throws, and the deterministic tier answering for
+all twelve signs across a year of skies.
+
+### Fixed in passing
+
+`WeatherRepository.toDomainModel()` dropped `humidity` and `windSpeed` when reading from the
+cache. Both were being written and neither read back, so every cached render showed zero for
+both. Found while adding cloud cover to the same mapping.
+
+### Verified
+
+| Check | Result |
+|---|---|
+| `./gradlew testDebugUnitTest` | ✅ 123 tests, 0 failures (was 61) |
+| `./gradlew lintDebug` | ✅ no errors |
+| `./gradlew assembleDebug` | ✅ 22.0 MB |
+| On a device | ❌ **not attempted** |
+
+## Device Test — Cosmic Mode, 2026-09-05
+
+First run on hardware. Reported: "crashes when I try to enter settings, or grant access."
+
+Reproduced on a Pixel_10a emulator (fresh install). **The crash did not reproduce** — Settings
+opens, readings generate, the chain falls back to the offline tier correctly. Two real defects
+were found instead, both of which make Settings *unreachable* from this mode, which is the
+symptom described:
+
+### 1. The header rendered underneath the status bar
+
+Confirmed from the view hierarchy, not by eye: the settings button was laid out at
+`[933,74][996,137]` while the status bar occupies roughly `0..100`. Most of its touch target
+belonged to the system, so tapping the gear did nothing. The clock above it was hidden
+entirely.
+
+Cause: Android 15+ draws apps edge to edge whether they opt in or not, and
+`QuantumSlateTheme` paints an opaque status bar over whatever is beneath. `CosmicDashboard`
+put its header at the very top of a scrolling column with only 16dp of padding, so the header
+landed under the bar. Fixed with `systemBarsPadding()` on the scroll container; the gear now
+sits at `[933,216][996,279]` and opens Settings.
+
+**The other two dashboards have the same latent exposure** — no dashboard in the app applies
+window insets. They get away with it today because neither places a control in the top ~100px.
+Worth fixing when Phase J4 re-points them at the lens, with a device to hand.
+
+### 2. "Grant access" on the calendar widget was inert
+
+`CosmicDashboard` never wired `rememberCalendarPermissionRequester`; the action only re-ran
+the load, which re-detected the same missing permission and changed nothing on screen. Both
+permission requesters are now wired, and the weather widget's single action routes by state —
+permission dialog when blocked on permission, Settings when blocked on a missing key.
+
+Verified on the emulator: both buttons now raise the system permission dialog.
+
+### Still outstanding
+
+The reported **crash** is unexplained. It did not occur on a fresh install with permissions
+both granted and denied. The most likely untested difference is an **upgrade over an existing
+install**, where the Room schema moves v3 → v4 and older preferences are already stored.
+A stack trace from the failing device is needed:
+
+```
+adb logcat -b crash -d
+```
+
+---
+
+### Recommended next steps
+
+In the order they should be taken.
+
+**1. Close out the unexplained crash — blocking, and cheap.**
+Install the current debug APK on the physical device and either confirm the two fixes resolved
+it, or capture `adb logcat -b crash -d`. Everything below is easier once it is known whether
+there is a third defect or only the two already fixed. The untested difference is an upgrade
+over an existing install (Room v3 → v4, pre-existing preferences) — a fresh emulator install
+never exercises that path.
+
+**2. Apply window insets to the other two dashboards.**
+No dashboard in this app applies them. Retro and QuantumEffect avoid the bug only by not
+placing a control in the top ~100px, which is luck rather than design, and Android 15+ makes
+edge-to-edge unconditional. One `systemBarsPadding()` each, best done alongside step 3 since
+both touch the same files.
+
+**3. Phase J4 — re-point Retro and QuantumEffect at the lens.**
+Deliberately deferred on 2026-08-31 because its acceptance criterion is "renders identically to
+today" and those two files were the only device-verified surface. That objection is now weaker:
+the lens has been exercised on a device through the cosmic mode. Still wants a device to hand,
+and step 2 folds into it for free.
+
+**4. Phase O — docs and the offline test pass.**
+`README.md` and `SETUP_GUIDE.md` do not yet mention the cosmic mode or the insight tiers.
+`TESTING.md` needs a scripted pass in airplane mode with no keys configured, asserting that
+every cosmic feature still produces a reading and the badge reads `OFFLINE` — the requirement
+the whole insight layer exists to satisfy, and the one most likely to regress silently.
+
+**5. Optional, when there is appetite: on-device inference.**
+The local tier currently speaks to an OpenAI-compatible server on the LAN. On-device
+(MediaPipe, Gemma 3 1B) is a second implementation of the same `InsightProvider` interface —
+no change to the chain, the view models or the UI. Only worth it if the tablet must be
+standalone; budget a 0.5–2GB model download.
+
+### Known gaps, recorded rather than fixed
+
+- **Moonrise and moonset are unverified against an almanac.** The solver is self-validating
+  (altitude at the returned instant is checked to be the rise/set altitude) but has never been
+  compared to a published time for a real location.
+- **`interpolateCrossing` divides by the altitude difference** and would yield a nonsense
+  instant if two consecutive samples were exactly equal. Not reachable in practice at
+  ten-minute sampling, not guarded either.
+- **The cosmic mode has no space-imagery widget.** NASA APOD was scoped as optional for v1 and
+  was not built; it remains the only new network dependency the mode would ever need.
+
+---
+
+## Previous Status: 🟡 TWO-MODE PIVOT — awaiting device retest
 
 **Last verified:** 2026-08-27 — clean build, 46/46 unit tests, lint clean, both APKs produced.
 
@@ -23,7 +694,7 @@ phase completion. Device test script: [TESTING.md](TESTING.md).
 | `./gradlew lintDebug` | ✅ no errors |
 | `./gradlew assembleDebug` | ✅ 21.6 MB, debug-signed |
 | `./gradlew assembleRelease` | ✅ 4.3 MB (R8 + resource shrinking), unsigned without a keystore |
-| Components in APK | ✅ MainActivity, SpotifyRedirectActivity, TimeWeatherWidget, RealtimeSyncService |
+| Components in APK | ✅ MainActivity, MediaNotificationListener, TimeWeatherWidget, RealtimeSyncService (SpotifyRedirectActivity removed 2026-09-13) |
 | Permissions | ✅ 9, all used (was 12 — see Phase H) |
 | Installed & run on device | ✅ First device test 2026-08-27; 4 issues found and fixed (see below) |
 
@@ -618,7 +1289,7 @@ those are the only claims that still cannot be made from this machine.
 
 ### Immediate
 1. **Install and run on a device/emulator** — nothing here has been exercised at runtime yet.
-2. Enter API keys in Settings (OpenWeatherMap, flight API, Spotify) and confirm each widget fetches.
+2. Enter API keys in Settings (OpenWeatherMap, flight API), grant Notification access for Now Playing, and confirm each widget fetches.
 3. Verify swipe navigation across all three modes.
 4. Confirm WorkManager sync actually runs now that the Hilt factory is wired.
 

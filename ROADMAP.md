@@ -84,7 +84,7 @@ Everything you saw traces to these. The roadmap is organised around fixing them 
 | ~~C3~~ | ✅ **Done** — `FlightDataSource` interface + `AviationStackDataSource` impl. Provider chosen by config, not code. | decouples us from the 100 req/mo ceiling |
 | ~~C4~~ | ✅ **Done** — adaptive flight polling — only poll in a window around scheduled departure/arrival; back off hard once landed; respect a monthly budget counter. | ~95% request reduction; makes 100/mo viable for 1–2 flights |
 | ~~C5~~ | ✅ **Done** — weather path audited end-to-end now that a key can be entered. | `WeatherRepository` + new `WeatherResponse` DTO are untested at runtime |
-| ~~C6~~ | ✅ **Done** — Spotify OAuth 2.0 (PKCE) — auth screen, redirect scheme in manifest, token refresh, secure token storage. | Largest single item in this phase |
+| ~~C6~~ | ✅ **Done** — Spotify OAuth 2.0 (PKCE) — auth screen, redirect scheme in manifest, token refresh, secure token storage. **Superseded 2026-09-13** by on-device Now Playing (media sessions, any app incl. radio): Spotify stopped accepting app-scheme redirects. | Largest single item in this phase |
 | ~~C7~~ | ✅ **Done** — RSS audited; fixed a guaranteed crash. against real feeds; the custom XML converter has never run. | `SimpleXmlConverterFactory` |
 
 ---
@@ -162,6 +162,65 @@ These were previously marked complete. None exist.
 1. Clean `assembleDebug` + `lintDebug`.
 2. Produce the APK.
 3. Hand over with a **structured test script**: every widget, every mode, permission flows, offline behaviour, background sync — so the next test pass produces a checklist rather than "almost nothing worked".
+
+---
+
+## Round 2 — Tablet & enrichment (planned 2026-09-14)
+
+Picked by the user from the 2026-09-14 recommendations. Order is by dependency: pages (J) give
+the richer content (K, L) somewhere to live, so they come before it.
+
+### Decisions (2026-09-14)
+
+| Question | Decision |
+|---|---|
+| Weather source | **Open-Meteo** — no key, hourly + daily, rain probability, UV, air quality. CC BY 4.0 attribution line required. OpenWeatherMap key retired. |
+| Burn-in protection | **3 pages per theme, auto-rotating** when untouched: Overview · Weather & Day · Read & Listen. Touch pauses; swipe up/down to change page. |
+| Galaxy news art | **Headlines first, then one lead picture per edition** (decided 2026-09-14 after the L4 spike): ComfyUI on the user's PC → Gemini image generation only if opted in, with a monthly cap (paid, no free tier) → on-device pixel scene. |
+| Smart features (no extra devices) | **Morning Edition brief** and **Bedtime & next alarm**. Not chosen: light-sensor dim, notification digest. |
+| Flight provider | Add **AeroDataBox** (≈400 HTTPS lookups/month, personal use, sign-up via API.market/RapidAPI) as a selectable provider beside aviationstack. aviationstack's pricing now lists HTTPS on free — drop the cleartext exception once verified on the device. |
+
+### Phase I — Tablet foundations — ✅ complete 2026-09-14 (I3 moved into J1)
+
+| # | Item |
+|---|---|
+| I1 | Keep screen on: while charging (default) / always / never |
+| I2 | Night dim on a schedule (default 22:00–07:00), shared with K5's bedtime face |
+| I3 | ➡️ Built with J1 — two-column landscape layout for all three themes (width-class based, phone stays single column) |
+| I4 | Screen saver (`DreamService`): the dashboard runs when docked or charging — enabled in Android's Display → Screen saver |
+| I5 | aviationstack over HTTPS; remove the `network_security_config` cleartext exception |
+
+### Phase J — Pages & time of day — ✅ complete 2026-09-14 (with I3 two columns, plus device vitals panel)
+
+| # | Item |
+|---|---|
+| J1 | Three pages per theme, vertical pager with page dots, each theme styles its own pages |
+| J2 | Auto-rotate every N minutes when idle (default 5); touch pauses for one interval |
+| J3 | Automatic mode by time of day: Quantum Daily sunrise→noon, QuantumEffect noon→sunset, Cosmic after sunset; changes only while idle; editable, can be turned off |
+
+### Phase K — Richer content — ✅ complete 2026-09-14
+
+| # | Item |
+|---|---|
+| K1 | Open-Meteo weather: next 24 h hourly, 5-day, chance of rain, UV, air quality (AQI + PM2.5), sunrise/sunset; city search via Open-Meteo geocoding |
+| K2 | Calendar timeline for today and tomorrow, with a live countdown to the next event |
+| K3 | Quantum Boy dances while music plays (frames from `QuantumBoyJumpingJacks.png`) |
+| K4 | Morning Edition: a 3-line brief from the user's own weather, calendar and headlines, in each theme's voice (insight chain: Gemini → local model → offline composer) |
+| K5 | Bedtime & next alarm: "Wake in 7 h 20 m" from the system alarm; clock-only night face at bedtime |
+
+### Phase L — Bigger bets — ✅ complete 2026-09-14
+
+| # | Item |
+|---|---|
+| L1 | Photo frame from a local folder (system folder picker, persisted access, slow pan) — on the Read & Listen page and as a screen-saver option |
+| L2 | AeroDataBox flight provider + provider picker in Settings |
+| L3 | Galaxy news: a daily edition of five fictional headlines with short summaries in the QuantumEffect worldview, readable in the news reader; offline generator when no model is reachable |
+| L4 | Galactic Wire lead illustration: ComfyUI (PC) → Gemini (opt-in, capped) → on-device pixel scene; one per day, kept on disk |
+
+### Phase M — Test pass & handoff — ✅ complete 2026-09-14
+
+Unit + instrumented suites, emulator walk-through of every item (portrait and landscape tablet
+emulator), progress.md, APK.
 
 ---
 
