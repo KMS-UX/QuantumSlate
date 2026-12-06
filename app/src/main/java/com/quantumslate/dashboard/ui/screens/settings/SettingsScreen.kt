@@ -2,6 +2,7 @@ package com.quantumslate.dashboard.ui.screens.settings
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -43,7 +44,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.quantumslate.dashboard.BuildConfig
 import com.quantumslate.dashboard.data.illustration.GeminiIllustrator
 import com.quantumslate.dashboard.data.insight.InsightPolicy
@@ -88,7 +89,6 @@ import com.quantumslate.dashboard.ui.permissions.rememberLocationPermissionReque
 import com.quantumslate.dashboard.ui.permissions.rememberNotificationPermissionRequester
 import com.quantumslate.dashboard.ui.theme.QuantumSlateTheme
 import kotlinx.coroutines.launch
-import android.provider.Settings as AndroidSettings
 
 /** Stable keys for the list, so a status row can scroll to its card. */
 private enum class Section { NOTICES, SOURCES, WEATHER, CALENDAR, FLIGHTS, NEWS, NOW_PLAYING, PHOTOS, INSIGHT, PICTURES, APPEARANCE, DISPLAY, UPDATES, ABOUT }
@@ -135,7 +135,7 @@ private fun SettingsContent(
     onNavigateBack: () -> Unit,
     onSettingsChanged: () -> Unit
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val vocabulary = remember(mode) { ModeVocabulary.forMode(mode) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()

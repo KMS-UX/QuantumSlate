@@ -18,9 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.quantumslate.dashboard.data.device.DeviceVitals
 import com.quantumslate.dashboard.data.device.NetworkKind
 import com.quantumslate.dashboard.ui.lens.ReadingRow
@@ -54,10 +57,16 @@ fun rememberDeviceVitals(): DeviceVitals {
         )
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000)
-            vitals = DeviceVitals.read(context)
+    // Paused below STARTED: a stopped dashboard does not need to re-read the battery, and
+    // repeatOnLifecycle restarts the loop at the top on resume, so what comes back is current
+    // rather than up to thirty seconds stale.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                vitals = DeviceVitals.read(context)
+                delay(30_000)
+            }
         }
     }
     return vitals

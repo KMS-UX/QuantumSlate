@@ -30,10 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.quantumslate.dashboard.data.brief.BriefVoice
 import com.quantumslate.dashboard.data.brief.Edition
 import com.quantumslate.dashboard.data.device.NextAlarm
@@ -41,10 +44,10 @@ import com.quantumslate.dashboard.ui.presence.displayEntryPoint
 import com.quantumslate.dashboard.ui.theme.QeAtomGold
 import com.quantumslate.dashboard.ui.theme.QeFg2
 import com.quantumslate.dashboard.ui.theme.QeQuantumPurple
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /**
  * The current edition for [voice]. Waits until some real data has loaded ([ready]), so the
@@ -58,16 +61,23 @@ fun rememberEdition(voice: BriefVoice, ready: Boolean): Pair<Edition?, () -> Uni
     var forceToken by remember { mutableIntStateOf(0) }
     var consumedToken by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(voice, ready, forceToken) {
+    // This loop asks a repository for the edition, so leaving it running while the dashboard is
+    // stopped was spending the insight and illustration budgets on a screen nobody was looking
+    // at. Paused below STARTED. The re-fetch on resume is not a second call: force is false by
+    // then and EditionRepository answers from the day's cache.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, voice, ready, forceToken) {
         val forced = forceToken != consumedToken
         if (!ready && !forced) return@LaunchedEffect
         consumedToken = forceToken
         val repository = displayEntryPoint(context).editions()
         var force = forced
-        while (true) {
-            edition = runCatching { repository.edition(voice, force) }.getOrNull() ?: edition
-            force = false
-            delay(5 * 60_000L)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                edition = runCatching { repository.edition(voice, force) }.getOrNull() ?: edition
+                force = false
+                delay(5 * 60_000L)
+            }
         }
     }
     return edition to { forceToken++ }
@@ -78,7 +88,7 @@ fun rememberEdition(voice: BriefVoice, ready: Boolean): Pair<Edition?, () -> Uni
 fun rememberNextAlarmPhrase(): String? {
     val context = LocalContext.current
     var trigger by remember { mutableStateOf(NextAlarm.triggerTime(context)) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val now = rememberNow(periodMs = 30_000)
     DisposableEffect(Unit) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
@@ -89,12 +99,6 @@ fun rememberNextAlarmPhrase(): String? {
             context, receiver, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000)
-            now = System.currentTimeMillis()
-        }
     }
     val t = trigger ?: return null
     return NextAlarm.phrase(

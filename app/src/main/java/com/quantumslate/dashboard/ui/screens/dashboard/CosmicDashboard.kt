@@ -25,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.quantumslate.dashboard.data.insight.InsightTier
 import com.quantumslate.dashboard.data.local.DashboardWidget
 import com.quantumslate.dashboard.data.local.PreferencesManager
@@ -105,8 +105,8 @@ fun CosmicDashboard(
         ) {
             val dashboardViewModel: DashboardViewModel = dashboardViewModel()
             val cosmicViewModel: CosmicViewModel = dashboardViewModel()
-            val uiState by dashboardViewModel.uiState.collectAsState()
-            val cosmicState by cosmicViewModel.state.collectAsState()
+            val uiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
+            val cosmicState by cosmicViewModel.state.collectAsStateWithLifecycle()
             val sky = cosmicState.sky
 
             // "Grant access" has to launch the real permission dialog. Previously this

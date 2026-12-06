@@ -25,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.quantumslate.dashboard.data.local.DashboardWidget
 import com.quantumslate.dashboard.data.local.PreferencesManager
 import com.quantumslate.dashboard.data.remote.openmeteo.OpenMeteo
@@ -88,7 +88,7 @@ fun QuantumEffectDashboard(
             color = MaterialTheme.colorScheme.background
         ) {
             val vm: DashboardViewModel = dashboardViewModel()
-            val uiState by vm.uiState.collectAsState()
+            val uiState by vm.uiState.collectAsStateWithLifecycle()
 
             var showAddFlight by remember { mutableStateOf(false) }
             var showAddFeed by remember { mutableStateOf(false) }

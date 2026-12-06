@@ -29,8 +29,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
 import com.quantumslate.dashboard.data.galaxy.GalaxyEdition
 import com.quantumslate.dashboard.data.illustration.IllustrationTier
@@ -55,19 +58,25 @@ fun QeGalacticWire() {
     var refreshToken by remember { mutableIntStateOf(0) }
     var art by remember { mutableStateOf<WireIllustration?>(null) }
 
-    LaunchedEffect(refreshToken) {
+    // Same reasoning as rememberEdition: this reaches a repository, and the illustration tier
+    // behind it can be a PC or a paid cloud model, so it must not run on a stopped dashboard.
+    // On resume force is false and both the edition and the picture come from the day's cache.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, refreshToken) {
         val repository = displayEntryPoint(context).galaxyNews()
         var force = refreshToken > 0
-        while (true) {
-            edition = runCatching { repository.today(force) }.getOrNull() ?: edition
-            // The picture follows the words: a PC or cloud model can take a minute, the text should not wait.
-            edition?.stories?.firstOrNull()?.let { lead ->
-                val illustrations = displayEntryPoint(context).wireIllustrations()
-                art = illustrations.cached() ?: art
-                art = runCatching { illustrations.today(lead, force) }.getOrNull() ?: art
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                edition = runCatching { repository.today(force) }.getOrNull() ?: edition
+                // The picture follows the words: a PC or cloud model can take a minute, the text should not wait.
+                edition?.stories?.firstOrNull()?.let { lead ->
+                    val illustrations = displayEntryPoint(context).wireIllustrations()
+                    art = illustrations.cached() ?: art
+                    art = runCatching { illustrations.today(lead, force) }.getOrNull() ?: art
+                }
+                force = false
+                delay(30 * 60_000L) // picks up the next day's edition
             }
-            force = false
-            delay(30 * 60_000L) // picks up the next day's edition
         }
     }
 

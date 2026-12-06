@@ -24,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.quantumslate.dashboard.data.local.DashboardWidget
 import com.quantumslate.dashboard.data.local.PreferencesManager
 import com.quantumslate.dashboard.data.local.cacheLevelFor
@@ -54,11 +54,11 @@ import com.quantumslate.dashboard.ui.pages.PagedDashboard
 import com.quantumslate.dashboard.ui.pages.page
 import com.quantumslate.dashboard.ui.permissions.rememberCalendarPermissionRequester
 import com.quantumslate.dashboard.ui.theme.QuantumSlateTheme
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * Quantum Daily, the 1950s newspaper.
@@ -82,7 +82,7 @@ fun RetroNewspaperDashboard(
             color = MaterialTheme.colorScheme.background
         ) {
             val dashboardViewModel: DashboardViewModel = dashboardViewModel()
-            val uiState by dashboardViewModel.uiState.collectAsState()
+            val uiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
             val requestCalendarPermission = rememberCalendarPermissionRequester { granted ->
                 if (granted) dashboardViewModel.onCalendarPermissionGranted()
             }
@@ -691,7 +691,7 @@ private fun Headlines(
 @Composable
 private fun WirelessColumn(vocabulary: ModeVocabulary, onNavigateToSettings: () -> Unit) {
     val dashboardViewModel: DashboardViewModel = dashboardViewModel()
-    val uiState by dashboardViewModel.uiState.collectAsState()
+    val uiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
     if (!uiState.widgetLayout.isEnabled(DashboardWidget.SPOTIFY)) return
     val context = LocalContext.current
     val presentation = WidgetPresenter.nowPlaying(uiState, vocabulary)

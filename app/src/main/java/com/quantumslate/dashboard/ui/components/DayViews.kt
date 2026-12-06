@@ -2,7 +2,6 @@ package com.quantumslate.dashboard.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import com.quantumslate.dashboard.data.local.CalendarEventEntity
 import com.quantumslate.dashboard.domain.day.DayTimeline
@@ -10,22 +9,9 @@ import com.quantumslate.dashboard.domain.day.DayTimelineBuilder
 import com.quantumslate.dashboard.domain.day.TimelineEvent
 import com.quantumslate.dashboard.domain.model.DailyForecast
 import com.quantumslate.dashboard.domain.model.HourlyForecast
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-/** The current time, advancing every [periodMs]. For countdowns and anything else that must tick. */
-@Composable
-fun rememberNow(periodMs: Long = 30_000): Long {
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            delay(periodMs)
-            value = System.currentTimeMillis()
-        }
-    }
-    return now
-}
 
 /** Today and tomorrow from the cached events, rebuilt as the clock moves. */
 @Composable

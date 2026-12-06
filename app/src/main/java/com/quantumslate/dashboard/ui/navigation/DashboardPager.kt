@@ -13,7 +13,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.quantumslate.dashboard.data.local.PreferencesManager
 import com.quantumslate.dashboard.ui.components.DashboardViewModel
 import com.quantumslate.dashboard.ui.components.ModeIndicator
@@ -72,7 +72,7 @@ fun DashboardPager(
     // Pull-to-refresh lives here rather than in each dashboard (Bible §3 requires it on all
     // modes, and one host means one consistent gesture).
     val dashboardViewModel: DashboardViewModel = dashboardViewModel()
-    val uiState by dashboardViewModel.uiState.collectAsState()
+    val uiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
     var showWidgetConfig by remember { mutableStateOf(false) }
     val newsReader = remember { NewsReaderState() }
     // Nothing rotates or changes theme behind an open article.

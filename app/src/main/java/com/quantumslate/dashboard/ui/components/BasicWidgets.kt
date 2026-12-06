@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.quantumslate.dashboard.domain.model.Weather
 import com.quantumslate.dashboard.ui.dashboardViewModel
 import java.text.SimpleDateFormat
@@ -23,8 +23,8 @@ fun TimeDateWidget(
     modifier: Modifier = Modifier,
     viewModel: TimeDateViewModel = dashboardViewModel()
 ) {
-    val currentTime by viewModel.currentTime.collectAsState()
-    val is24HourFormat by viewModel.is24HourFormat.collectAsState()
+    val currentTime by viewModel.currentTime.collectAsStateWithLifecycle()
+    val is24HourFormat by viewModel.is24HourFormat.collectAsStateWithLifecycle()
 
     Column(
         modifier = modifier,
