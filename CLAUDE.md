@@ -88,7 +88,9 @@ log line, never a test fixture, never a commit. `local.properties` and
 - **Every Hilt binding lives in `di/`.** One module per concern.
 - **A missing key or an unreachable service downgrades the output, never blanks the
   widget.** Chains (`data/insight`, `data/illustration`) degrade and report which tier
-  ran and why the others were skipped.
+  ran and why the others were skipped. The terminal tier must stay last in its enum and
+  allowed by every policy — `OfflineGuaranteeTest` pins both, and breaking either turns a
+  graceful degrade into a crash.
 - **Room migrations are destructive on purpose** — every table is an API cache.
 - `data/astro` is pure: no I/O, no Android types. Keep it that way; that is why it is
   cheap to test.

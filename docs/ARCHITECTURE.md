@@ -101,6 +101,22 @@ The rule this encodes: **a missing key or an unreachable service must downgrade 
 output, never blank the widget.** Every widget renders from the Room cache and shows
 how stale it is.
 
+Both chains end in a tier that cannot fail, so neither ever returns "unavailable" and no
+caller has a failure case to render. Three structural facts make that true, and
+`OfflineGuaranteeTest` pins each, because losing one is silent — nothing crashes, a panel
+just goes empty:
+
+1. The terminal tier is **last in enum order**. Both chains sort providers by tier ordinal,
+   so declaration order *is* the fallback order.
+2. **No policy can filter the terminal tier out.** `InsightPolicy.allows` returns true for
+   `DETERMINISTIC` under every policy, "No AI" included.
+3. If it ever were missing, both chains call `error()` rather than return prose no provider
+   produced. A deliberate choice, so it is pinned too.
+
+`IllustrationChain` gates on policy with its own `when` instead of calling
+`InsightPolicy.allows`, so the rule exists twice. They agree today, and a test compares them
+across every policy — but if you touch one, check the other.
+
 ## Offline and local endpoints
 
 A local model or a ComfyUI on the LAN is plain HTTP. `data/remote/LocalCleartextGuard`
@@ -119,8 +135,11 @@ factory needs to win. Periodic work goes through `enqueueUniquePeriodicWork`.
 
 | Suite | Count | Needs |
 |---|---|---|
-| `app/src/test` | 216 `@Test` across 19 files | JVM only |
-| `app/src/androidTest` | 19 `@Test` across 3 files + runner | Device or emulator |
+| `app/src/test` | 225 `@Test` across 20 files | JVM only |
+| `app/src/androidTest` | 23 `@Test` across 4 files + runner | Device or emulator |
+
+**4 of the instrumented tests have never been executed** — `OfflineDashboardTest` was written
+and compiled on a machine with no device attached. Its first run is part of a device pass.
 
 Those counts are generated into [CODEMAP.md](CODEMAP.md) — read them from there
 rather than quoting this table, which can age.

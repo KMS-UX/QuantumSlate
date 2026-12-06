@@ -306,7 +306,7 @@ Home-screen app widget (Time & Weather). Lives outside the dashboard package.
 
 ## Unit tests (`app/src/test`)
 
-19 files, **216 @Test methods**.
+20 files, **225 @Test methods**.
 
 - `com/quantumslate/dashboard/AeroDataBoxMapperTest.kt` - 5 @Test
 - `com/quantumslate/dashboard/AviationStackMappingTest.kt` - 9 @Test
@@ -322,6 +322,7 @@ Home-screen app widget (Time & Weather). Lives outside the dashboard package.
 - `com/quantumslate/dashboard/InsightChainTest.kt` - 16 @Test
 - `com/quantumslate/dashboard/MorningEditionTest.kt` - 6 @Test
 - `com/quantumslate/dashboard/NowPlayingTest.kt` - 11 @Test
+- `com/quantumslate/dashboard/OfflineGuaranteeTest.kt` - 9 @Test
 - `com/quantumslate/dashboard/OpenMeteoMapperTest.kt` - 7 @Test
 - `com/quantumslate/dashboard/ScheduleTest.kt` - 10 @Test
 - `com/quantumslate/dashboard/SourceStatusTest.kt` - 22 @Test
@@ -330,10 +331,11 @@ Home-screen app widget (Time & Weather). Lives outside the dashboard package.
 
 ## Instrumented tests (`app/src/androidTest`)
 
-4 files, **19 @Test methods**.
+5 files, **23 @Test methods**.
 
 - `com/quantumslate/dashboard/DashboardNavigationTest.kt` - 8 @Test
 - `com/quantumslate/dashboard/HiltTestRunner.kt` - 0 @Test
 - `com/quantumslate/dashboard/NowPlayingSessionTest.kt` - 2 @Test
+- `com/quantumslate/dashboard/OfflineDashboardTest.kt` - 4 @Test
 - `com/quantumslate/dashboard/PreferencesPersistenceTest.kt` - 9 @Test
 

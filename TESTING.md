@@ -257,3 +257,52 @@ both modes, not just one.*
 | 17.10 | Track two flights in Quantum Daily | Rows read "Departs HH:MM, arrives HH:MM"; QuantumEffect reads DEPART / ARRIVE | |
 | 17.11 | Quantum Daily → Weather & Almanac | Sunrise and sunset still appear in the almanac paragraph | |
 | 17.12 | QuantumEffect → Operations | The **Cloud cover** stat bar still has a value | |
+
+---
+
+## Step 18 — Offline and no keys (Phase O)
+
+*The requirement the whole insight and illustration layering exists to satisfy: quality
+degrades, availability never does. Two different states, and they fail differently.*
+
+**What is already automated, so you need not re-check it by hand:** the chain invariants
+(`OfflineGuaranteeTest`, 9 unit tests) and a keyless render of all three modes
+(`OfflineDashboardTest`, instrumented — **never yet executed**, so its first run belongs
+here). Run them with:
+
+```bash
+./gradlew testDebugUnitTest --tests "*OfflineGuaranteeTest*"
+./gradlew connectedDebugAndroidTest --tests "*OfflineDashboardTest*"
+```
+
+### 18a — Nothing configured
+
+*Clear app data first, or clear every key in Settings. The model tiers should report "not
+configured" and skip **instantly** — no spinner, no timeout.*
+
+| # | Action | Expected | Result |
+|---|---|---|---|
+| 18.1 | Launch and walk all 9 pages (3 modes × 3) | Every page renders; nothing blank, nothing crashed | |
+| 18.2 | Quantum Daily → Front Page masthead | "set by **offline** press" | |
+| 18.3 | QuantumEffect → Overview briefing | "SOURCE · **OFFLINE**" | |
+| 18.4 | Cosmic → Sky | Zodiac wheel, moon phase and aspects all render — these are computed, never fetched | |
+| 18.5 | QuantumEffect → Comms & Audio, Galactic Wire | Stories shown, tagged "**OFFLINE**"; picture tagged "ART · **ON-DEVICE**" | |
+| 18.6 | Time how long the edition takes to appear | Effectively immediate. A pause here means a tier is being contacted without a key | |
+| 18.7 | Settings → Cosmic insight | Reports why each model tier was skipped — "not configured", not a blank line | |
+| 18.8 | Settings → each source card | Weather ready (no key needed); flights need attention; news not set up | |
+
+### 18b — Keys saved, airplane mode
+
+*This is the case no test covers: the providers do attempt a call and report **no network**,
+which is a different reason and a different timing path from 18a.*
+
+| # | Action | Expected | Result |
+|---|---|---|---|
+| 18.9 | With a Gemini key saved, enable airplane mode, request a fresh edition | Still produces an edition, badged **offline** | |
+| 18.10 | How long did it take? | It should give up quickly, not hang on a TCP timeout | |
+| 18.11 | Settings → Cosmic insight after that attempt | Says **no network**, not "not configured" — the two must stay distinguishable | |
+| 18.12 | Galactic Wire picture in airplane mode | Falls through ComfyUI and Gemini to the on-device collage; the status line names both skips | |
+| 18.13 | Weather, news, flights widgets with a warm cache | Cached readings plus "Showing last known values" | |
+| 18.14 | Weather, news, flights with **no** cache | A failure state with a retry, not a blank panel | |
+| 18.15 | Leave airplane mode | Everything recovers without a restart | |
+| 18.16 | Settings → Cosmic insight → **No AI**, then leave airplane mode | Still offline-badged; no model is contacted even though a key and a network exist | |

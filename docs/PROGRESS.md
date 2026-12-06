@@ -6,11 +6,13 @@
 > works now, [ARCHITECTURE.md](ARCHITECTURE.md); for where code lives,
 > [CODEMAP.md](CODEMAP.md).
 
-## Current Status: 🟡 PHASE J4 DONE — all three themes on the lens, awaiting a device pass
+## Current Status: 🟡 PHASES J4 AND O DONE — awaiting one device pass for both
 
-**Last verified:** 2026-12-06 — 216/216 unit, lint 0 errors, `assembleDebug` ✅. The lens
-refactor has **not** been seen on a device; the non-content widget states changed appearance
-by design and need a walk-through. 19/19 instrumented last passed 2026-09-14 (Pixel_10a,
+**Last verified:** 2026-12-06 — 225/225 unit, lint 0 errors, `assembleDebug` ✅,
+`assembleDebugAndroidTest` compiles. Two things need a device, and they are the same sitting:
+the lens refactor has not been seen on a tablet (the non-content widget states changed
+appearance by design — `../TESTING.md` step 17), and `OfflineDashboardTest` has never been
+executed (step 18). The other 19 instrumented tests last passed 2026-09-14 (Pixel_10a,
 API 37) and have not been re-run since.
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`
@@ -19,6 +21,74 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 picture tier has not been tried from the tablet yet.
 
 Plan of record for this work: [MERGE_PLAN.md](archive/MERGE_PLAN.md), phases I–O.
+
+---
+
+## Phase O — the offline pass (2026-12-06)
+
+The second half of Phase O. The first half — README and SETUP_GUIDE covering the cosmic mode
+and the insight tiers — landed with the docs consolidation earlier today.
+
+### What was already covered, and what was not
+
+`InsightChainTest` (16) and `IllustrationTest` (9) already cover how each chain walks its
+tiers, each with its own fakes. What nothing covered was the **preconditions** of the
+guarantee — the structural facts that make "the chain always terminates" true. A component
+test cannot catch their loss, because each builds its own chain and never asks whether the
+real one can still reach its last tier.
+
+`OfflineGuaranteeTest`, 9 tests:
+
+| Pins | Why it matters |
+|---|---|
+| No policy can switch off the terminal tier | A policy added later that forbade it would turn a graceful degrade into the chain's `error()`. This is the assertion that holds for a policy nobody has written yet. |
+| The terminal tier is last in enum order | Both chains sort by tier ordinal, so reordering the enum silently puts a tier that *can* fail at the end. |
+| The badges read "Offline", "Local", "Cloud", "On-device" | The tester reads these off the screen in `../TESTING.md`, and a user is entitled to know whether prose came from a cloud model or their tablet. |
+| The two chains agree about every policy | `IllustrationChain` gates on policy with its own `when` rather than `InsightPolicy.allows`, so the rule is written twice. |
+| With no keys, every entry point answers under every policy | horoscope, oracle and write × all four policies. |
+| Airplane mode falls through as an unconfigured tier does | `NO_NETWORK` is a different reason from `NOT_CONFIGURED` and must be handled the same way. |
+| Every skipped tier records why | "No key" and "your local server is asleep" need different fixes, and Settings builds its status line from these reasons. |
+| A chain missing its terminal tier fails loudly | Returning prose no provider produced would be worse than crashing. Pinned because it is a choice. |
+
+**Both of the subtle ones were mutation-checked.** Making `LOCAL_ONLY` also permit the cloud
+picture tier failed exactly one test (`the two chains agree`); moving `DETERMINISTIC` out of
+last place failed three. Each loop over an enum also asserts the set is non-empty, so none of
+them can pass over nothing.
+
+### Found on the way
+
+`IllustrationChain` duplicates the policy rule instead of calling `InsightPolicy.allows`.
+Left as it is — the tier vocabularies genuinely differ (`IllustrationTier.DEVICE` is
+"On-device", `InsightTier.DETERMINISTIC` is "Offline") and a conversion would be its own
+small abstraction. The equivalence test makes the drift loud, which was the actual risk.
+
+### The instrumented half
+
+`OfflineDashboardTest`, 4 tests: every shipping mode renders with nothing configured, the
+newspaper masthead reads "set by offline press", Settings opens on a keyless install (where
+the 2026-09-13 crash lived), and the shipping set is the size this suite claims to cover.
+
+**It has never been executed.** No device is attached to this machine, so it was written and
+**compiled** (`assembleDebugAndroidTest`; classes and the Hilt injector generated) but not
+run. Its first run belongs to the device pass, and needing adjustment then is expected rather
+than a regression. Same line as G2 in August: deferred rather than faked.
+
+Its scope is narrower than the step it supports: clearing the keys makes the model tiers
+report `NOT_CONFIGURED` and skip without touching the network, which is a fresh install. It
+cannot toggle the radio, so airplane-mode-with-keys-saved — where providers report
+`NO_NETWORK` after a real attempt, on a different timing path — stays manual.
+
+### Device script
+
+`../TESTING.md` step 18, split to match: **18a** nothing configured (8 rows, including timing
+the edition, since a pause means a tier is being contacted without a key), **18b** keys saved
+in airplane mode (8 rows, including that Settings keeps "no network" and "not configured"
+distinguishable).
+
+### Verification
+
+225/225 unit tests, lint 0 errors / 113 warnings. `assembleDebugAndroidTest` compiles. The
+4 instrumented tests are unrun.
 
 ---
 
