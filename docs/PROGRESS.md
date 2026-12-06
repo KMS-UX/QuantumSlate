@@ -8,7 +8,7 @@
 
 ## Current Status: 🟡 PHASES J4 AND O DONE — awaiting one device pass for both
 
-**Last verified:** 2026-12-06 — 225/225 unit, lint 0 errors, `assembleDebug` ✅,
+**Last verified:** 2026-12-06 — 227/227 unit, lint 0 errors, `assembleDebug` ✅,
 `assembleDebugAndroidTest` compiles. Two things need a device, and they are the same sitting:
 the lens refactor has not been seen on a tablet (the non-content widget states changed
 appearance by design — `../TESTING.md` step 17), and `OfflineDashboardTest` has never been
@@ -21,6 +21,66 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 picture tier has not been tried from the tablet yet.
 
 Plan of record for this work: [MERGE_PLAN.md](archive/MERGE_PLAN.md), phases I–O.
+
+---
+
+## Phase E — the two astro gaps, closed (2026-12-06)
+
+Both items had been carried in *Known gaps, recorded rather than fixed* since September. Both
+are small; neither was a guess.
+
+**`interpolateCrossing` is now total rather than safe-in-context.** The divisor
+`firstAltitude - secondAltitude` genuinely cannot be zero where `riseAndSet` calls it — one
+sample is below the horizon and the other is not, by the branch that selects the call. The
+problem was never reachability; it was that the invariant lived at the call site while the
+division lived in the function, and the failure if that ever drifted is silent and absurd
+rather than loud: the quotient is `Infinity` or `NaN`, `NaN.toLong()` is `0`, and the tablet
+prints a moonrise of 1 January 1970 with nothing having thrown. Equal or non-finite samples now
+collapse to the earlier instant, and the fraction is clamped into the bracket, so the answer is
+always a time between the two samples whatever the function is handed. It is `internal` instead
+of private purely so a test can reach it; nothing else calls it.
+
+Mutating it back to the bare division fails the new test with
+`but was: -9223370248633975809` — which is the bug stated as a number.
+
+Two `asin` calls in `altitude` were clamped to `[-1, 1]` in the same pass. Their arguments are
+within range mathematically but can exceed it by an ulp when the Moon passes near the zenith,
+and `asin(1.0000000000000002)` is `NaN` — which would make every comparison in `riseAndSet`
+false and report *no moonrise at all* for that day. Same family of bug: a silent wrong answer,
+not a crash.
+
+**Moonrise and moonset now have a published anchor.** `EphemerisTest` previously had three
+kinds of ground truth, none of them a measured time — definitional instants, eclipses, and
+geometric invariants — plus a self-validating rise test that proves the interpolation finds the
+crossing of the altitude series without proving the series. A lunar theory wrong by a degree
+would have been interpolated faithfully.
+
+Fixtures come from the US Naval Observatory's own API (`aa.usno.navy.mil/api/rstt/oneday`,
+fetched 2026-12-06) and are recorded in the test so it needs no network. Three locations
+because the failure modes differ: London for the northern mid-latitude case, New York for a
+different longitude on the same hemisphere, and Sydney because a sign error in the observer's
+latitude is invisible north of the equator.
+
+Measured residuals, geocentric solver against USNO's topocentric one:
+
+| | rise | set |
+|---|---|---|
+| London, 1 Sep 2026 | −4 s | +2 s |
+| New York, 15 Jan 2026 | +33 s | −17 s |
+| Sydney, 20 Mar 2026 | −22 s | −6 s |
+
+Better than expected. `MoonCalculator.altitude` deliberately omits topocentric parallax, which
+displaces the Moon by up to ~1° and could have cost minutes near the horizon; at these
+latitudes it evidently does not, because the `RISE_SET_ALTITUDE = 0.125°` threshold from Meeus
+15.1 already nets mean parallax against refraction. The tolerance is set at 90 seconds — about
+2.7× the worst residual, not an aspiration. Perturbing the threshold to 0.60° fails it with
+residuals of 127–232 seconds, so a regression in the lunar theory cannot hide inside it.
+
+All six locations are measured before anything is asserted, so one failure message carries
+every residual rather than only the first to break.
+
+**Verified:** 227/227 unit tests, lint 0 errors, `assembleDebug` ✅. Nothing here touches the
+UI or needs a device.
 
 ---
 
@@ -827,12 +887,10 @@ standalone; budget a 0.5–2GB model download.
 
 ### Known gaps, recorded rather than fixed
 
-- **Moonrise and moonset are unverified against an almanac.** The solver is self-validating
-  (altitude at the returned instant is checked to be the rise/set altitude) but has never been
-  compared to a published time for a real location.
-- **`interpolateCrossing` divides by the altitude difference** and would yield a nonsense
-  instant if two consecutive samples were exactly equal. Not reachable in practice at
-  ten-minute sampling, not guarded either.
+- ~~Moonrise and moonset are unverified against an almanac.~~ **Closed 2026-12-06** —
+  compared against the US Naval Observatory for three locations; worst residual 33 seconds.
+- ~~`interpolateCrossing` divides by the altitude difference.~~ **Closed 2026-12-06** — the
+  function is now total, and the degradation is pinned by a test.
 - **The cosmic mode has no space-imagery widget.** NASA APOD was scoped as optional for v1 and
   was not built; it remains the only new network dependency the mode would ever need.
 

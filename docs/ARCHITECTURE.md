@@ -135,7 +135,7 @@ factory needs to win. Periodic work goes through `enqueueUniquePeriodicWork`.
 
 | Suite | Count | Needs |
 |---|---|---|
-| `app/src/test` | 225 `@Test` across 20 files | JVM only |
+| `app/src/test` | 227 `@Test` across 20 files | JVM only |
 | `app/src/androidTest` | 23 `@Test` across 4 files + runner | Device or emulator |
 
 **4 of the instrumented tests have never been executed** — `OfflineDashboardTest` was written
@@ -152,6 +152,9 @@ manual walk-through once failed four tests.
 - One Hilt module per concern in `di/`. Every binding lives there, nowhere else.
 - Room migrations are destructive on purpose: every table is an API cache.
 - `data/astro` is pure. No I/O, no Android types — that is why it is cheaply testable.
+  Its ground truth is definitional instants, eclipses, geometric invariants and, since
+  2026-12-06, published US Naval Observatory rise and set times recorded as fixtures. Never
+  the implementation's own output.
 - **A mode's wording lives in `ModeVocabulary`**, never in a widget body. It carries labels
   and limits only — a mode may rename a flight, not restate it, and a test pins that by
   comparing the same flight across all three vocabularies.

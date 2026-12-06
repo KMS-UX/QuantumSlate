@@ -16,7 +16,7 @@ Sun, moon, planet and aspect maths. Pure functions, no I/O, no network. Covered 
 - `dashboard/data/astro/AspectCalculator.kt` (75) - AspectCalculator(object)
 - `dashboard/data/astro/AstroMath.kt` (93) - AstroMath(object)
 - `dashboard/data/astro/CompatibilityCalculator.kt` (74) - CompatibilityCalculator(object)
-- `dashboard/data/astro/MoonCalculator.kt` (252) - MoonCalculator(object)
+- `dashboard/data/astro/MoonCalculator.kt` (277) - MoonCalculator(object)
 - `dashboard/data/astro/PlanetaryCalculator.kt` (181) - PlanetaryCalculator(object)
 - `dashboard/data/astro/SolarCalculator.kt` (33) - SolarCalculator(object)
 - `dashboard/data/astro/SunTimes.kt` (47) - SunTimes(object)
@@ -306,14 +306,14 @@ Home-screen app widget (Time & Weather). Lives outside the dashboard package.
 
 ## Unit tests (`app/src/test`)
 
-20 files, **225 @Test methods**.
+20 files, **227 @Test methods**.
 
 - `com/quantumslate/dashboard/AeroDataBoxMapperTest.kt` - 5 @Test
 - `com/quantumslate/dashboard/AviationStackMappingTest.kt` - 9 @Test
 - `com/quantumslate/dashboard/CacheExpiryTest.kt` - 6 @Test
 - `com/quantumslate/dashboard/DayTimelineTest.kt` - 5 @Test
 - `com/quantumslate/dashboard/DisplayPolicyTest.kt` - 5 @Test
-- `com/quantumslate/dashboard/EphemerisTest.kt` - 32 @Test
+- `com/quantumslate/dashboard/EphemerisTest.kt` - 34 @Test
 - `com/quantumslate/dashboard/FeedParserTest.kt` - 21 @Test
 - `com/quantumslate/dashboard/FlightPollingPolicyTest.kt` - 15 @Test
 - `com/quantumslate/dashboard/FlightRetryPolicyTest.kt` - 5 @Test
