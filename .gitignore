@@ -84,3 +84,6 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+
+# Claude Code: shared project config is committed, per-user overrides are not
+.claude/settings.local.json

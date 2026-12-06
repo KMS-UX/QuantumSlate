@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git branch:*)",
+      "Bash(grep:*)",
+      "Bash(rg:*)",
+      "Bash(find:*)",
+      "Bash(cat:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(sed -n:*)",
+      "Bash(wc:*)",
+      "Bash(ls:*)",
+      "Bash(adb devices)",
+      "Bash(adb logcat -d:*)",
+      "Bash(adb shell dumpsys meminfo:*)",
+      "Bash(adb shell dumpsys gfxinfo:*)",
+      "Bash(./gradlew tasks:*)",
+      "Bash(./gradlew testDebugUnitTest:*)",
+      "Bash(./gradlew lintDebug:*)",
+      "Bash(./gradlew assembleDebug:*)",
+      "PowerShell(Select-String:*)",
+      "PowerShell(Get-Content:*)",
+      "PowerShell(Get-ChildItem:*)",
+      "PowerShell(powershell -NoProfile -File tools/gen-codemap.ps1:*)",
+      "Read(//c/GitHub/QuantumSlate/**)"
+    ],
+    "deny": [
+      "Read(./local.properties)",
+      "Read(./keystore.properties)",
+      "Read(./**/*.jks)",
+      "Read(./**/*.keystore)"
+    ]
+  }
+}

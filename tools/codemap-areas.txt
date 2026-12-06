@@ -1,0 +1,37 @@
+# One line per source area: <path under app/src/main/java/com/quantumslate>|<what it is for>
+# The purpose text is curated by hand; everything else in CODEMAP.md is generated.
+# A path with no line here still appears, under "(unclassified)".
+dashboard/data/astro|Sun, moon, planet and aspect maths. Pure functions, no I/O, no network. Covered by EphemerisTest.
+dashboard/data/brief|Morning Edition: the day's written brief. Composes text through the insight chain.
+dashboard/data/device|Battery, charging, thermal and next-alarm readings from the device itself.
+dashboard/data/galaxy|Galactic Wire: space-news feed plus its generated picture.
+dashboard/data/illustration|Illustrator chain for the Wire picture: pixel collage -> ComfyUI -> Gemini.
+dashboard/data/insight|Insight providers and the chain that degrades template -> local model -> Gemini.
+dashboard/data/local|Room database, entities, DAOs, and PreferencesManager (encrypted keys + UiMode).
+dashboard/data/media|Now Playing via NotificationListenerService. Replaced Spotify OAuth.
+dashboard/data/photos|Device photo library backing the photo frame.
+dashboard/data/remote|HTTP client, feed fetching and parsing, cleartext guard for local endpoints.
+dashboard/data/remote/flight|Pluggable FlightDataSource: aviationstack, AeroDataBox, selected-flight polling.
+dashboard/data/remote/openmeteo|Weather and air quality. Keyless provider; replaced OpenWeatherMap.
+dashboard/data/repository|Repositories that join cache + network and expose flows to view models.
+dashboard/di|Hilt modules. Every binding lives here.
+dashboard/domain/day|Day timeline: the ordered events of today used by the day views.
+dashboard/domain/display|Display policy and schedule: what is shown when, and dimming/night rules.
+dashboard/domain/model|Domain models. UI and repositories both speak these; DTOs never leave data/.
+dashboard/notification|Notification posting, permission-guarded for API 33+.
+dashboard/screensaver|DreamService so the dashboard runs as the Android screen saver.
+dashboard/ui/components|Shared widget composables. One per data kind, styled through ui/lens.
+dashboard/ui/cosmic|Cosmic mode visuals: zodiac wheel, moon phase, oracle dialog.
+dashboard/ui/lens|The widget lens: one presentation per mode, instead of a variant per widget per mode.
+dashboard/ui/navigation|Nav host and the pager that switches modes.
+dashboard/ui/news|Full-screen news reader.
+dashboard/ui/pages|Paged dashboard: three swipeable pages per theme, two columns on a tablet.
+dashboard/ui/presence|Idle tracking, auto mode, night face.
+dashboard/ui/screens/dashboard|One file per theme. MinimalistDashboard and DataDenseDashboard are retired and unreferenced.
+dashboard/ui/screens/settings|Settings, grouped by source, with per-source status reporting.
+dashboard/ui/theme|Colour, typography and theme per mode.
+dashboard/work|WorkManager workers and scheduling for background refresh.
+dashboard|Entry points: MainActivity and the Hilt Application class.
+dashboard/ui|Cross-cutting UI helpers: the view-model factory override and full-screen handling.
+dashboard/ui/permissions|Composable permission requesters: location, calendar, notifications.
+widget|Home-screen app widget (Time & Weather). Lives outside the dashboard package.
