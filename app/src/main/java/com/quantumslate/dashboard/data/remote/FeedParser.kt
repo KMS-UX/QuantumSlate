@@ -20,11 +20,16 @@ object FeedParser {
         val guid: String,
         val title: String,
         val link: String,
+        /** Plain text with paragraph breaks kept, for the reader; the longest text the feed offers. */
         val description: String?,
-        val publishedAt: Long
+        val publishedAt: Long,
+        val imageUrl: String? = null
     )
 
-    fun parse(document: Document, limit: Int = 10): List<ParsedItem> {
+    /** Enough for a scrollable reading list, few enough that one feed cannot crowd out the rest. */
+    const val DEFAULT_LIMIT = 20
+
+    fun parse(document: Document, limit: Int = DEFAULT_LIMIT): List<ParsedItem> {
         // RSS 2.0 / RDF use <item>; Atom uses <entry>.
         val nodes = document.getElementsByTagName("item")
             .takeIf { it.length > 0 }
@@ -36,11 +41,18 @@ object FeedParser {
 
             val title = el.firstText("title")?.trim().orEmpty().ifEmpty { "Untitled" }
             val link = el.extractLink()
-            val description = (el.firstText("description")
-                ?: el.firstText("summary")
-                ?: el.firstText("content"))
-                ?.let { stripHtml(it) }
-                ?.takeIf { it.isNotBlank() }
+            // Feeds put a teaser in <description>/<summary> and, often, the whole article in
+            // <content:encoded>/<content>. The reader wants the fuller one.
+            val rawBodies = listOfNotNull(
+                el.firstText("content:encoded"),
+                el.firstText("content"),
+                el.firstText("description"),
+                el.firstText("summary")
+            )
+            val description = rawBodies
+                .map { htmlToText(it) }
+                .filter { it.isNotBlank() }
+                .maxByOrNull { it.length }
 
             val published = parseDate(
                 el.firstText("pubDate")
@@ -56,7 +68,7 @@ object FeedParser {
                 ?: link.takeIf { it != "#" }
                 ?: title
 
-            items += ParsedItem(guid, title, link, description, published)
+            items += ParsedItem(guid, title, link, description, published, el.extractImage(rawBodies, link))
         }
         return items
     }
@@ -86,17 +98,72 @@ object FeedParser {
     private fun Element.firstText(tag: String): String? =
         getElementsByTagName(tag).item(0)?.textContent?.takeIf { it.isNotBlank() }
 
-    /** Feed descriptions are frequently HTML; the widget renders plain text. */
-    private fun stripHtml(raw: String): String = raw
-        .replace(Regex("<[^>]*>"), " ")
+    /**
+     * The article's picture, from whichever convention the feed uses: Media RSS
+     * (`media:content`, `media:thumbnail`), an image `enclosure`, `itunes:image`, or failing
+     * those the first `<img>` inside the HTML body. Relative addresses resolve against the link.
+     */
+    private fun Element.extractImage(rawBodies: List<String>, link: String): String? {
+        fun attr(tag: String, name: String, accept: (Element) -> Boolean = { true }): String? {
+            val nodes = getElementsByTagName(tag)
+            for (i in 0 until nodes.length) {
+                val el = nodes.item(i) as? Element ?: continue
+                val value = el.getAttribute(name)?.trim()
+                if (!value.isNullOrEmpty() && accept(el)) return value
+            }
+            return null
+        }
+
+        val isImage: (Element) -> Boolean = { el ->
+            val type = el.getAttribute("type").orEmpty() + el.getAttribute("medium").orEmpty()
+            type.isEmpty() || type.contains("image")
+        }
+
+        val candidate = attr("media:content", "url", isImage)
+            ?: attr("media:thumbnail", "url")
+            ?: attr("enclosure", "url") { it.getAttribute("type").orEmpty().startsWith("image") }
+            ?: attr("itunes:image", "href")
+            ?: rawBodies.firstNotNullOfOrNull { IMG_SRC.find(it)?.groupValues?.get(1) }
+            ?: return null
+
+        val decoded = decodeEntities(candidate)
+        return runCatching { java.net.URI(link).resolve(decoded).toString() }
+            .getOrNull()
+            ?.takeIf { it.startsWith("http") }
+            ?: decoded.takeIf { it.startsWith("http") }
+    }
+
+    private val IMG_SRC = Regex("""<img[^>]+src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Feed bodies are frequently HTML. Block-level tags become paragraph breaks so the reader
+     * shows paragraphs, not one wall of text; everything else is dropped.
+     */
+    internal fun htmlToText(raw: String): String {
+        val withBreaks = raw
+            .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
+            .replace(Regex("(?i)<br\\s*/?>"), "\n")
+            .replace(Regex("(?i)</(p|div|h[1-6]|li|blockquote|figure)>"), "\n\n")
+            .replace(Regex("<[^>]*>"), " ")
+        return decodeEntities(withBreaks)
+            .lines()
+            .joinToString("\n") { it.replace(Regex("[ \\t\u00A0]+"), " ").trim() }
+            .replace(Regex("\n{3,}"), "\n\n")
+            .trim()
+    }
+
+    private fun decodeEntities(text: String): String = text
         .replace("&nbsp;", " ")
-        .replace("&amp;", "&")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
-        .replace(Regex("\\s+"), " ")
-        .trim()
+        .replace("&apos;", "'")
+        .replace("&#8217;", "\u2019")
+        .replace("&#8220;", "\u201C")
+        .replace("&#8221;", "\u201D")
+        .replace("&#8230;", "\u2026")
+        .replace("&amp;", "&") // last, so "&amp;lt;" stays as the literal text "&lt;"
 
     /**
      * Feeds in the wild use RFC-822 (RSS), ISO-8601 (Atom), and several near-misses.

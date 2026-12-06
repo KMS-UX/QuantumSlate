@@ -176,4 +176,50 @@ class FeedParserTest {
         val xml = """<rss version="2.0"><channel><title>Empty</title></channel></rss>"""
         assertThat(FeedParser.parse(parse(xml))).isEmpty()
     }
+
+    // ---- Reader: images and full text (2026-09-14) ----
+
+    private fun item(inner: String) = parse(
+        """<rss version="2.0"><channel><item><title>T</title><link>https://news.example.com/a/1</link>$inner</item></channel></rss>"""
+    )
+
+    @Test
+    fun `reads the Media RSS image`() {
+        val doc = item("""<media:content url="https://img.example.com/1.jpg" medium="image"/>""")
+        assertThat(FeedParser.parse(doc)[0].imageUrl).isEqualTo("https://img.example.com/1.jpg")
+    }
+
+    @Test
+    fun `reads an image enclosure but not an audio one`() {
+        assertThat(FeedParser.parse(item("""<enclosure url="https://e.com/p.png" type="image/png"/>"""))[0].imageUrl)
+            .isEqualTo("https://e.com/p.png")
+        assertThat(FeedParser.parse(item("""<enclosure url="https://e.com/a.mp3" type="audio/mpeg"/>"""))[0].imageUrl)
+            .isNull()
+    }
+
+    @Test
+    fun `falls back to the first img in the body, resolved against the article link`() {
+        val doc = item("""<description>&lt;p&gt;&lt;img src="/pics/x.jpg"&gt;Text&lt;/p&gt;</description>""")
+        assertThat(FeedParser.parse(doc)[0].imageUrl).isEqualTo("https://news.example.com/pics/x.jpg")
+    }
+
+    @Test
+    fun `prefers the full content over a teaser and keeps paragraphs`() {
+        val doc = item(
+            """<description>Teaser only</description>""" +
+                """<content:encoded><![CDATA[<p>First paragraph.</p><p>Second &amp; last.</p>]]></content:encoded>"""
+        )
+        assertThat(FeedParser.parse(doc)[0].description).isEqualTo("First paragraph.\n\nSecond & last.")
+    }
+
+    @Test
+    fun `html to text drops scripts and collapses whitespace`() {
+        assertThat(FeedParser.htmlToText("<script>var x = 1;</script>Hello   <b>world</b><br/>again"))
+            .isEqualTo("Hello world\nagain")
+    }
+
+    @Test
+    fun `an ampersand-escaped entity stays literal text`() {
+        assertThat(FeedParser.htmlToText("Use &amp;lt;p&amp;gt; tags")).isEqualTo("Use &lt;p&gt; tags")
+    }
 }
