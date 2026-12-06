@@ -77,6 +77,25 @@ private val DataDenseColorScheme = lightColorScheme(
     error = DataDenseError
 )
 
+/**
+ * The cosmic mode is dark by design and has no light variant: an observing dashboard that
+ * flashed white would defeat its own purpose.
+ */
+private val CosmicColorScheme = darkColorScheme(
+    primary = CosmicAmber,
+    onPrimary = CosmicNight0,
+    secondary = CosmicViolet,
+    tertiary = CosmicCyan,
+    background = CosmicNight0,
+    surface = CosmicNight1,
+    surfaceVariant = CosmicNight2,
+    onBackground = CosmicStarlight,
+    onSurface = CosmicStarlight,
+    onSurfaceVariant = CosmicStarlightDim,
+    outline = CosmicNight3,
+    error = CosmicRust
+)
+
 @Composable
 fun QuantumSlateTheme(
     uiMode: PreferencesManager.UiMode = PreferencesManager.UiMode.MINIMALIST,
@@ -97,6 +116,7 @@ fun QuantumSlateTheme(
         PreferencesManager.UiMode.QUANTUM_DAILY -> RetroColorScheme
         PreferencesManager.UiMode.DATA_DENSE -> DataDenseColorScheme
         PreferencesManager.UiMode.QUANTUM_EFFECT -> QuantumEffectColorScheme
+        PreferencesManager.UiMode.COSMIC -> CosmicColorScheme
     }
 
     val typography = when (uiMode) {
@@ -104,15 +124,17 @@ fun QuantumSlateTheme(
         PreferencesManager.UiMode.QUANTUM_DAILY -> RetroTypography
         PreferencesManager.UiMode.DATA_DENSE -> DataDenseTypography
         PreferencesManager.UiMode.QUANTUM_EFFECT -> QuantumEffectTypography
+        PreferencesManager.UiMode.COSMIC -> CosmicTypography
     }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
+            // The screen saver is a service with no activity (and no status bar to tint).
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
             window.statusBarColor = colorScheme.background.toArgb()
             val lightStatusIcons = when (uiMode) {
-                PreferencesManager.UiMode.QUANTUM_EFFECT -> false
+                PreferencesManager.UiMode.QUANTUM_EFFECT, PreferencesManager.UiMode.COSMIC -> false
                 PreferencesManager.UiMode.QUANTUM_DAILY -> true
                 else -> !useDarkTheme
             }

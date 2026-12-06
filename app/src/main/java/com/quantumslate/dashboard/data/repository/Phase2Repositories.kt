@@ -2,13 +2,14 @@ package com.quantumslate.dashboard.data.repository
 
 import android.content.Context
 import com.quantumslate.dashboard.data.local.FlightDao
+import com.quantumslate.dashboard.data.local.FlightEntity
 import com.quantumslate.dashboard.data.local.MascotStateDao
 import com.quantumslate.dashboard.data.local.MascotStateEntity
 import com.quantumslate.dashboard.data.local.NewsDao
 import com.quantumslate.dashboard.data.local.PreferencesManager
-import com.quantumslate.dashboard.data.local.SpotifyDao
-import com.quantumslate.dashboard.data.local.SpotifyTrackEntity
+import com.quantumslate.dashboard.data.media.NowPlayingRepository
 import com.quantumslate.dashboard.data.remote.ApiClient
+import com.quantumslate.dashboard.data.remote.FeedFetcher
 import com.quantumslate.dashboard.data.remote.FeedParser
 import com.quantumslate.dashboard.data.remote.FlightEntry
 import com.quantumslate.dashboard.data.remote.FlightStatusResponse
@@ -18,8 +19,6 @@ import com.quantumslate.dashboard.data.remote.flight.FlightNotFound
 import com.quantumslate.dashboard.data.remote.flight.FlightPollingPolicy
 import com.quantumslate.dashboard.data.remote.flight.FlightQuotaExhausted
 import com.quantumslate.dashboard.data.remote.flight.FlightRequestBudget
-import com.quantumslate.dashboard.data.remote.spotify.SpotifyAuthManager
-import com.quantumslate.dashboard.data.local.FlightEntity
 import com.quantumslate.dashboard.domain.model.MascotMood
 import com.quantumslate.dashboard.domain.model.MascotState
 import kotlinx.coroutines.Dispatchers
@@ -58,15 +57,24 @@ class NewsRepository @Inject constructor(
                     return@withContext Result.success(emptyList())
                 }
                 
-                var totalArticles = 0
+                // Failures used to be dropped here (only onSuccess was handled), which is
+                // how every feed could fail while the widget reported nothing at all.
+                val failures = mutableListOf<String>()
                 feedUrls.forEach { feedUrl ->
-                    fetchAndCacheRssFeed(feedUrl).onSuccess { count ->
-                        totalArticles += count
+                    fetchAndCacheRssFeed(feedUrl).onFailure { e ->
+                        val host = runCatching { java.net.URI(feedUrl).host?.removePrefix("www.") }
+                            .getOrNull() ?: feedUrl
+                        failures += "$host: ${e.message ?: "could not be loaded"}"
                     }
                 }
-                
+
                 val allArticles = getCachedNews()
-                Result.success(allArticles)
+                if (allArticles.isEmpty() && failures.isNotEmpty()) {
+                    // Nothing to show and a reason we know: say it, rather than "no headlines".
+                    Result.failure(Exception(failures.joinToString(separator = "; ")))
+                } else {
+                    Result.success(allArticles)
+                }
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -76,8 +84,7 @@ class NewsRepository @Inject constructor(
     suspend fun fetchAndCacheRssFeed(feedUrl: String): Result<Int> {
         return withContext(Dispatchers.IO) {
             try {
-                val apiService = ApiClient.getRssApiService(feedUrl)
-                val document = apiService.getRssFeed(feedUrl)
+                val document = FeedFetcher.fetchDocument(feedUrl)
                 
                 // Parse RSS XML manually (simplified approach)
                 val articles = parseRssDocument(document, feedUrl)
@@ -112,7 +119,7 @@ class NewsRepository @Inject constructor(
                 link = item.link,
                 pubDate = item.publishedAt,
                 source = sourceName,
-                imageUrl = null
+                imageUrl = item.imageUrl
             )
         }
     }
@@ -135,18 +142,28 @@ class FlightRepository @Inject constructor(
 ) {
     val trackedFlights: Flow<List<FlightEntity>> = flightDao.getTrackedFlights().flowOn(Dispatchers.IO)
 
+    /** Most recent first: "Sep 13 07:12 · BA2490 · pull to refresh". */
+    fun recentRequests(): List<String> = requestBudget.recentRequests()
+
+    /** A new key invalidates any failure recorded under the old one. */
+    fun clearRetryBackoff() = requestBudget.clearAllBackoff()
+
     /** Requests left in this month's allowance, or null if the provider publishes no limit. */
     fun remainingRequests(): Int? = requestBudget.remaining(dataSource.freeTierMonthlyRequests)
 
     /**
      * Fetches one flight, spending a request from the budget.
      *
-     * [force] bypasses the polling interval (used for an explicit pull-to-refresh) but never
-     * bypasses the budget — the quota is a hard ceiling regardless of who asked.
+     * [force] bypasses the polling interval and the failure backoff (used for an explicit
+     * refresh) but never bypasses the budget — the quota is a hard ceiling regardless of who
+     * asked.
+     *
+     * @param trigger what caused this lookup, recorded in the request log shown in Settings
      */
     suspend fun fetchAndCacheFlightStatus(
         flightNumber: String,
-        force: Boolean = false
+        force: Boolean = false,
+        trigger: String = "refresh"
     ): Result<FlightEntity> {
         return withContext(Dispatchers.IO) {
             val apiKey = preferencesManager.getFlightApiKey()
@@ -155,6 +172,18 @@ class FlightRepository @Inject constructor(
             }
 
             val cached = flightDao.getFlightOnce(flightNumber)
+
+            // A flight whose last lookup failed has nothing cached, which the policy reads as
+            // "never fetched" and would retry on every automatic refresh. Honour the backoff
+            // recorded at that failure; an explicit refresh still goes through.
+            val now = System.currentTimeMillis()
+            if (!force && cached == null && now < requestBudget.retryAllowedAt(flightNumber)) {
+                val at = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                    .format(java.util.Date(requestBudget.retryAllowedAt(flightNumber)))
+                return@withContext Result.failure(
+                    Exception("$flightNumber could not be looked up. Retrying after $at.")
+                )
+            }
 
             // Skip the request entirely when the policy says nothing can have changed.
             if (!force && !FlightPollingPolicy.shouldPoll(cached)) {
@@ -176,8 +205,18 @@ class FlightRepository @Inject constructor(
             // No record() here — FlightRequestCounter increments on the actual HTTP call,
             // so the count matches what the provider bills even if one fetch causes more
             // than one request.
+            requestBudget.logRequest(flightNumber, trigger)
             dataSource.fetchFlight(flightNumber, apiKey)
-                .onSuccess { flightDao.insertFlight(it) }
+                .onSuccess {
+                    flightDao.insertFlight(it)
+                    requestBudget.clearFailure(flightNumber)
+                }
+                .onFailure { error ->
+                    requestBudget.recordFailure(
+                        flightNumber,
+                        System.currentTimeMillis() + FlightPollingPolicy.retryDelayAfter(error)
+                    )
+                }
                 .recoverCatching { error ->
                     // Fall back to cache for transient failures; propagate the ones that
                     // retrying cannot fix so the UI can tell the user something actionable.
@@ -211,97 +250,36 @@ class FlightRepository @Inject constructor(
      * Reads the tracked list from preferences rather than from the flight table, so a flight
      * the user just added — and which therefore has no cached row yet — is still fetched.
      */
-    suspend fun fetchAllTrackedFlights(force: Boolean = false): Result<List<FlightEntity>> {
+    suspend fun fetchAllTrackedFlights(
+        force: Boolean = false,
+        trigger: String = "refresh"
+    ): Result<List<FlightEntity>> {
         return withContext(Dispatchers.IO) {
             try {
                 val tracked = preferencesManager.getTrackedFlights()
                 if (tracked.isEmpty()) return@withContext Result.success(emptyList())
 
-                tracked.forEach { flightNumber ->
-                    fetchAndCacheFlightStatus(flightNumber, force = force)
+                val failures = mutableListOf<String>()
+                tracked.forEachIndexed { index, flightNumber ->
+                    // AeroDataBox allows one request a second; two flights back to back would
+                    // spend the second request on a 429.
+                    if (index > 0) kotlinx.coroutines.delay(1_100)
+                    fetchAndCacheFlightStatus(flightNumber, force = force, trigger = trigger)
+                        .onFailure { failures += it.message ?: "$flightNumber could not be loaded" }
                 }
 
-                Result.success(getCachedFlights())
+                val cached = getCachedFlights()
+                // Failures were discarded here, so a rejected key showed as an empty widget.
+                if (cached.isEmpty() && failures.isNotEmpty()) {
+                    Result.failure(Exception(failures.joinToString(separator = "; ")))
+                } else {
+                    Result.success(cached)
+                }
             } catch (e: Exception) {
                 Result.failure(e)
             }
         }
     }
-}
-
-@Singleton
-class SpotifyRepository @Inject constructor(
-    private val spotifyDao: SpotifyDao,
-    private val preferencesManager: PreferencesManager,
-    private val spotifyAuthManager: SpotifyAuthManager
-) {
-    val currentTrack: Flow<SpotifyTrackEntity?> = spotifyDao.getCurrentTrack().flowOn(Dispatchers.IO)
-
-    suspend fun fetchAndCachePlayback(): Result<SpotifyTrackEntity?> {
-        return withContext(Dispatchers.IO) {
-            try {
-                val token = spotifyAuthManager.getValidAccessToken()
-                if (token.isNullOrBlank()) {
-                    return@withContext Result.failure(
-                        Exception("Spotify not connected. Connect it in Settings.")
-                    )
-                }
-
-                val apiService = ApiClient.getSpotifyApiService()
-                val trackEntity = try {
-                    apiService.getCurrentPlayback("Bearer $token").toSpotifyTrackEntity(token)
-                } catch (e: Exception) {
-                    // Try fallback endpoint
-                    apiService.getCurrentlyPlaying("Bearer $token").toSpotifyTrackEntity(token)
-                }
-                if (trackEntity != null) {
-                    spotifyDao.insertTrack(trackEntity)
-                }
-
-                Result.success(trackEntity)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-    }
-
-    suspend fun getCachedTrack(): SpotifyTrackEntity? {
-        return withContext(Dispatchers.IO) {
-            spotifyDao.getCurrentTrackOnce()
-        }
-    }
-}
-
-private fun com.quantumslate.dashboard.data.remote.SpotifyPlaybackResponse.toSpotifyTrackEntity(token: String): SpotifyTrackEntity? {
-    val item = this.item ?: return null
-    
-    return SpotifyTrackEntity(
-        id = "current",
-        trackName = item.name,
-        artistName = item.artists.joinToString(", ") { it.name },
-        albumName = item.album.name,
-        albumArtUrl = item.album.images.maxByOrNull { it.width }?.url,
-        isPlaying = this.is_playing,
-        progressMs = this.progress_ms,
-        durationMs = item.duration_ms,
-        timestamp = System.currentTimeMillis()
-    )
-}
-
-private fun com.quantumslate.dashboard.data.remote.SpotifyTrackResponse.toSpotifyTrackEntity(token: String): SpotifyTrackEntity? {
-    val item = this.item ?: return null
-    
-    return SpotifyTrackEntity(
-        id = "current",
-        trackName = item.name,
-        artistName = item.artists.joinToString(", ") { it.name },
-        albumName = item.album.name,
-        albumArtUrl = item.album.images.maxByOrNull { it.width }?.url,
-        isPlaying = this.is_playing,
-        progressMs = this.progress_ms,
-        durationMs = item.duration_ms,
-        timestamp = System.currentTimeMillis()
-    )
 }
 
 // ==================== MASCOT STATE REPOSITORY ====================
@@ -312,7 +290,7 @@ class MascotRepository @Inject constructor(
     private val preferencesManager: PreferencesManager,
     private val weatherRepository: WeatherRepository,
     private val flightRepository: FlightRepository,
-    private val spotifyRepository: SpotifyRepository
+    private val nowPlayingRepository: NowPlayingRepository
 ) {
     val mascotState: Flow<MascotStateEntity?> = mascotDao.getMascotState().flowOn(Dispatchers.IO)
 
@@ -322,13 +300,13 @@ class MascotRepository @Inject constructor(
                 // Gather data to determine mood
                 val weather = weatherRepository.getCachedWeather()
                 val flights = flightRepository.getCachedFlights()
-                val track = spotifyRepository.getCachedTrack()
+                val musicPlaying = nowPlayingRepository.nowPlaying.value?.isPlaying == true
                 
                 val character = preferencesManager.getMascotCharacter() ?: "robot"
                 val animationsEnabled = preferencesManager.areMascotAnimationsEnabled()
                 
                 // Calculate mood based on data
-                val mood = calculateMood(weather, flights, track)
+                val mood = calculateMood(weather, flights, musicPlaying)
                 val animation = determineAnimation(mood, animationsEnabled)
                 
                 val state = MascotStateEntity(
@@ -349,7 +327,7 @@ class MascotRepository @Inject constructor(
     private fun calculateMood(
         weather: com.quantumslate.dashboard.domain.model.Weather?,
         flights: List<FlightEntity>,
-        track: SpotifyTrackEntity?
+        musicPlaying: Boolean
     ): MascotMood {
         // Default mood
         var mood = MascotMood.NEUTRAL
@@ -374,7 +352,7 @@ class MascotRepository @Inject constructor(
         }
         
         // Music makes mascot happy
-        if (track?.isPlaying == true) {
+        if (musicPlaying) {
             mood = MascotMood.EXCITED
         }
         

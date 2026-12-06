@@ -12,8 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.quantumslate.dashboard.domain.model.Weather
+import com.quantumslate.dashboard.ui.dashboardViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -21,7 +21,7 @@ import java.util.Locale
 @Composable
 fun TimeDateWidget(
     modifier: Modifier = Modifier,
-    viewModel: TimeDateViewModel = hiltViewModel()
+    viewModel: TimeDateViewModel = dashboardViewModel()
 ) {
     val currentTime by viewModel.currentTime.collectAsState()
     val is24HourFormat by viewModel.is24HourFormat.collectAsState()

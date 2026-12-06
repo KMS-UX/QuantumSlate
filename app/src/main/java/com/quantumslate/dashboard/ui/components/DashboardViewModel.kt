@@ -3,23 +3,23 @@ package com.quantumslate.dashboard.ui.components
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.quantumslate.dashboard.data.local.CacheExpiry
+import com.quantumslate.dashboard.data.local.CacheLevel
 import com.quantumslate.dashboard.data.local.CacheManager
 import com.quantumslate.dashboard.data.local.CalendarEventEntity
 import com.quantumslate.dashboard.data.local.DashboardWidget
 import com.quantumslate.dashboard.data.local.DeviceLocationProvider
-import com.quantumslate.dashboard.data.local.WidgetLayout
 import com.quantumslate.dashboard.data.local.FlightEntity
 import com.quantumslate.dashboard.data.local.MascotStateEntity
 import com.quantumslate.dashboard.data.local.NewsArticleEntity
-import com.quantumslate.dashboard.data.local.CacheLevel
 import com.quantumslate.dashboard.data.local.PreferencesManager
-import com.quantumslate.dashboard.data.local.SpotifyTrackEntity
+import com.quantumslate.dashboard.data.local.WidgetLayout
+import com.quantumslate.dashboard.data.media.NowPlaying
+import com.quantumslate.dashboard.data.media.NowPlayingRepository
 import com.quantumslate.dashboard.data.repository.CalendarRepository
-import com.quantumslate.dashboard.data.repository.WeatherLocationResolver
 import com.quantumslate.dashboard.data.repository.FlightRepository
 import com.quantumslate.dashboard.data.repository.MascotRepository
 import com.quantumslate.dashboard.data.repository.NewsRepository
-import com.quantumslate.dashboard.data.repository.SpotifyRepository
+import com.quantumslate.dashboard.data.repository.WeatherLocationResolver
 import com.quantumslate.dashboard.data.repository.WeatherRepository
 import com.quantumslate.dashboard.domain.model.Weather
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,11 +52,10 @@ data class DashboardUiState(
     val flightsError: String? = null,
     val flightsLastUpdated: Long? = null,
     
-    // Spotify
-    val spotifyTrack: SpotifyTrackEntity? = null,
-    val isSpotifyLoading: Boolean = false,
-    val spotifyError: String? = null,
-    val spotifyLastUpdated: Long? = null,
+    // Now Playing — live from the device's media sessions, never cached
+    val nowPlaying: NowPlaying? = null,
+    /** False until the user grants Notification access, which media sessions require. */
+    val nowPlayingAccess: Boolean = false,
     
     // Calendar
     val calendarEvents: List<CalendarEventEntity> = emptyList(),
@@ -91,8 +90,7 @@ data class DashboardUiState(
         val timestamps = listOfNotNull(
             weatherLastUpdated,
             newsLastUpdated,
-            flightsLastUpdated,
-            spotifyLastUpdated
+            flightsLastUpdated
         )
         
         if (timestamps.isEmpty()) return CacheLevel.EXPIRED
@@ -114,7 +112,7 @@ class DashboardViewModel @Inject constructor(
     private val weatherRepository: WeatherRepository,
     private val newsRepository: NewsRepository,
     private val flightRepository: FlightRepository,
-    private val spotifyRepository: SpotifyRepository,
+    private val nowPlayingRepository: NowPlayingRepository,
     private val calendarRepository: CalendarRepository,
     private val cacheExpiry: CacheExpiry,
     private val deviceLocationProvider: DeviceLocationProvider,
@@ -138,6 +136,7 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch { cacheExpiry.purgeExpired() }
         loadAllData()
         observeCacheStatus()
+        observeNowPlaying()
         updateMascotMood()
     }
 
@@ -154,7 +153,7 @@ class DashboardViewModel @Inject constructor(
             loadNews()
             loadCalendar()
             loadFlights()
-            loadSpotify()
+            loadNowPlaying()
             loadMascot()
 
             _uiState.value = _uiState.value.copy(isRefreshing = false)
@@ -164,14 +163,16 @@ class DashboardViewModel @Inject constructor(
     /**
      * Refresh specific widget data
      */
-    fun refreshWidget(widgetType: WidgetType) {
-        when (widgetType) {
-            WidgetType.WEATHER -> loadWeather()
-            WidgetType.CALENDAR -> loadCalendar()
-            WidgetType.NEWS -> loadNews()
-            WidgetType.FLIGHTS -> loadFlights(force = true)
-            WidgetType.SPOTIFY -> loadSpotify()
-            WidgetType.MASCOT -> loadMascot()
+    fun refreshWidget(widget: DashboardWidget) {
+        when (widget) {
+            DashboardWidget.WEATHER -> loadWeather()
+            DashboardWidget.CALENDAR -> loadCalendar()
+            DashboardWidget.NEWS -> loadNews()
+            DashboardWidget.FLIGHTS -> loadFlights(force = true)
+            DashboardWidget.SPOTIFY -> loadNowPlaying()
+            DashboardWidget.MASCOT -> loadMascot()
+            // The clock reads the system time on every recomposition; there is nothing to fetch.
+            DashboardWidget.TIME -> Unit
         }
     }
 
@@ -259,7 +260,10 @@ class DashboardViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isFlightsLoading = true)
             
             try {
-                val result = flightRepository.fetchAllTrackedFlights(force = force)
+                val result = flightRepository.fetchAllTrackedFlights(
+                    force = force,
+                    trigger = if (force) "flight refresh button" else "dashboard refresh"
+                )
                 result.onSuccess { flights ->
                     _uiState.value = _uiState.value.copy(
                         flights = flights,
@@ -290,42 +294,32 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    // ==================== SPOTIFY ====================
+    // ==================== NOW PLAYING ====================
 
-    private fun loadSpotify() {
+    /**
+     * Media sessions push their own changes, so this only re-checks access and re-reads the
+     * sessions — useful after the user returns from granting Notification access.
+     */
+    private fun loadNowPlaying() = nowPlayingRepository.refresh()
+
+    private fun observeNowPlaying() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isSpotifyLoading = true)
-            
-            try {
-                val result = spotifyRepository.fetchAndCachePlayback()
-                result.onSuccess { track ->
-                    _uiState.value = _uiState.value.copy(
-                        spotifyTrack = track,
-                        isSpotifyLoading = false,
-                        spotifyError = null,
-                        spotifyLastUpdated = System.currentTimeMillis()
-                    )
-                    updateMascotMood()
-                }.onFailure { error ->
-                    val cached = spotifyRepository.getCachedTrack()
-                    _uiState.value = _uiState.value.copy(
-                        spotifyTrack = cached,
-                        isSpotifyLoading = false,
-                        spotifyError = if (cached == null || !cached.isPlaying) null else error.message,
-                        spotifyLastUpdated = cacheManager.getLastUpdateTime("spotify")
-                    )
-                }
-            } catch (e: Exception) {
-                val cached = spotifyRepository.getCachedTrack()
-                _uiState.value = _uiState.value.copy(
-                    spotifyTrack = cached,
-                    isSpotifyLoading = false,
-                    spotifyError = e.message,
-                    spotifyLastUpdated = cacheManager.getLastUpdateTime("spotify")
-                )
+            combine(nowPlayingRepository.nowPlaying, nowPlayingRepository.access) { track, access ->
+                track to access
+            }.collect { (track, access) ->
+                val wasPlaying = _uiState.value.nowPlaying?.isPlaying == true
+                _uiState.value = _uiState.value.copy(nowPlaying = track, nowPlayingAccess = access)
+                if (wasPlaying != (track?.isPlaying == true)) updateMascotMood()
             }
         }
     }
+
+    fun playPause() = nowPlayingRepository.playPause()
+    fun skipNext() = nowPlayingRepository.skipNext()
+    fun skipPrevious() = nowPlayingRepository.skipPrevious()
+
+    /** The playing app's launcher intent, or null if it has none. */
+    fun nowPlayingSourceIntent(): android.content.Intent? = nowPlayingRepository.sourceLaunchIntent()
 
     // ==================== TRACKED ITEMS ====================
 
@@ -507,12 +501,11 @@ class DashboardViewModel @Inject constructor(
         val hasErrors = listOf(
             state.weatherError,
             state.newsError,
-            state.flightsError,
-            state.spotifyError
+            state.flightsError
         ).any { it != null }
         
         // Check for exciting conditions
-        val isPlayingMusic = state.spotifyTrack?.isPlaying == true
+        val isPlayingMusic = state.nowPlaying?.isPlaying == true
         val hasGoodWeather = state.weather?.let { weather ->
             weather.condition.lowercase() in listOf("clear", "sunny", "partly cloudy")
         } ?: false
@@ -539,14 +532,16 @@ class DashboardViewModel @Inject constructor(
     /**
      * Get human-readable time since last update for a widget
      */
-    fun getTimeSinceUpdate(widgetType: WidgetType): String {
-        val timestamp = when (widgetType) {
-            WidgetType.WEATHER -> _uiState.value.weatherLastUpdated
-            WidgetType.NEWS -> _uiState.value.newsLastUpdated
-            WidgetType.FLIGHTS -> _uiState.value.flightsLastUpdated
-            WidgetType.SPOTIFY -> _uiState.value.spotifyLastUpdated
-            WidgetType.CALENDAR -> _uiState.value.calendarLastUpdated
-            WidgetType.MASCOT -> _uiState.value.mascotState?.lastUpdate
+    fun getTimeSinceUpdate(widget: DashboardWidget): String {
+        val timestamp = when (widget) {
+            DashboardWidget.WEATHER -> _uiState.value.weatherLastUpdated
+            DashboardWidget.NEWS -> _uiState.value.newsLastUpdated
+            DashboardWidget.FLIGHTS -> _uiState.value.flightsLastUpdated
+            // Live, not fetched: always current.
+            DashboardWidget.SPOTIFY -> System.currentTimeMillis()
+            DashboardWidget.CALENDAR -> _uiState.value.calendarLastUpdated
+            DashboardWidget.MASCOT -> _uiState.value.mascotState?.lastUpdate
+            DashboardWidget.TIME -> System.currentTimeMillis()
         }
         
         return timestamp?.let { cacheManager.getHumanReadableTime(it) } ?: "Never"
@@ -555,14 +550,16 @@ class DashboardViewModel @Inject constructor(
     /**
      * Check if a specific widget's data is stale
      */
-    fun isWidgetStale(widgetType: WidgetType): Boolean {
-        val cacheInfo = when (widgetType) {
-            WidgetType.WEATHER -> _cacheStatus.value["weather"]
-            WidgetType.CALENDAR -> _cacheStatus.value["calendar"]
-            WidgetType.NEWS -> _cacheStatus.value["news"]
-            WidgetType.FLIGHTS -> _cacheStatus.value["flights"]
-            WidgetType.SPOTIFY -> _cacheStatus.value["spotify"]
-            WidgetType.MASCOT -> null
+    fun isWidgetStale(widget: DashboardWidget): Boolean {
+        val cacheInfo = when (widget) {
+            DashboardWidget.WEATHER -> _cacheStatus.value["weather"]
+            DashboardWidget.CALENDAR -> _cacheStatus.value["calendar"]
+            DashboardWidget.NEWS -> _cacheStatus.value["news"]
+            DashboardWidget.FLIGHTS -> _cacheStatus.value["flights"]
+            DashboardWidget.SPOTIFY -> null
+            DashboardWidget.MASCOT -> null
+            // Never stale: it is not cached.
+            DashboardWidget.TIME -> null
         }
         
         return cacheInfo?.level in listOf(
@@ -572,16 +569,3 @@ class DashboardViewModel @Inject constructor(
         )
     }
 }
-
-/**
- * Widget types for targeted refresh operations
- */
-enum class WidgetType {
-    WEATHER,
-    CALENDAR,
-    NEWS,
-    FLIGHTS,
-    SPOTIFY,
-    MASCOT
-}
-

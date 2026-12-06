@@ -71,3 +71,23 @@ val QeBarEp = Color(0xFF2B5CD9)
 val QeBarEpHi = Color(0xFF38C8F0)
 val QeBarXp = Color(0xFFC78A12)
 val QeBarXpHi = Color(0xFFF0B429)
+
+// ==================== Cosmic Theme Colors ====================
+//
+// An observatory at night rather than a spacecraft HUD: warm off-white type on deep indigo,
+// with a single amber accent standing in for red-light working illumination. Deliberately
+// distinct from QuantumEffect, which occupies the same dark end of the range but is cooler,
+// higher-contrast and pixel-styled.
+
+val CosmicNight0 = Color(0xFF080A18)
+val CosmicNight1 = Color(0xFF0E1224)
+val CosmicNight2 = Color(0xFF161B33)
+val CosmicNight3 = Color(0xFF222A46)
+
+val CosmicStarlight = Color(0xFFF2EFE6)
+val CosmicStarlightDim = Color(0xFFA7A899)
+
+val CosmicAmber = Color(0xFFE8A33D)
+val CosmicViolet = Color(0xFF7C6BC4)
+val CosmicCyan = Color(0xFF5BC0BE)
+val CosmicRust = Color(0xFFC65D3B)

@@ -13,7 +13,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.quantumslate.dashboard.data.local.PreferencesManager
 import com.quantumslate.dashboard.ui.components.DashboardViewModel
+import com.quantumslate.dashboard.ui.presence.AutoModeEffect
+import com.quantumslate.dashboard.ui.presence.rememberAutoModeController
 import com.quantumslate.dashboard.ui.screens.settings.SettingsScreen
 
 /**
@@ -39,6 +42,8 @@ fun QuantumSlateNavHost(
     startMode: Int = 0
 ) {
     var currentMode by rememberSaveable { mutableIntStateOf(startMode) }
+    // Outside the destinations, so the answered time-of-day slot survives a trip to Settings.
+    val autoMode = rememberAutoModeController()
 
     // DashboardViewModel loads its data once, in init. Without this flag, entering an API
     // key in Settings and navigating back would leave every widget still showing the
@@ -61,15 +66,28 @@ fun QuantumSlateNavHost(
                 }
             }
 
+            AutoModeEffect(
+                controller = autoMode,
+                modes = DASHBOARD_MODES,
+                currentMode = currentMode,
+                onAutoChange = { currentMode = it }
+            )
+
             DashboardPager(
                 currentMode = currentMode,
-                onModeChange = { currentMode = it },
+                onModeChange = {
+                    // A swipe or dot tap is the user's choice; it holds until the next sunrise, noon or sunset.
+                    autoMode.onManualChange()
+                    currentMode = it
+                },
                 onNavigateToSettings = { navController.navigate(Routes.SETTINGS) }
             )
         }
 
         composable(Routes.SETTINGS) {
             SettingsScreen(
+                // Settings wears the style of the dashboard it was opened from.
+                mode = DASHBOARD_MODES.getOrNull(currentMode) ?: PreferencesManager.UiMode.default,
                 onNavigateBack = { navController.popBackStack() },
                 onSettingsChanged = { settingsChanged = true }
             )

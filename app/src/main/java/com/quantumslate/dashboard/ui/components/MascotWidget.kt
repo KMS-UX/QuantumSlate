@@ -36,6 +36,9 @@ import kotlinx.coroutines.delay
  *  - a mood change swaps the pose with a short crossfade
  *  - the SLEEPY mood advances through its three drawn stages, so "just getting tired" and
  *    "fast asleep" read differently
+ *  - while music plays on the device he dances (the nine-frame jumping-jack cycle from
+ *    `QuantumBoyJumpingJacks.png`, added 2026-09-14) — the loop runs only while something is
+ *    actually playing, at a stepped ~6 frames a second, and stops the moment it pauses
  *
  * Everything else holds a single frame and costs nothing.
  */
@@ -44,9 +47,40 @@ fun MascotWidget(
     mascotState: MascotStateEntity?,
     modifier: Modifier = Modifier,
     size: Int = 120,
-    animationsEnabled: Boolean = true
+    animationsEnabled: Boolean = true,
+    /** Something is playing on the device: Quantum Boy dances (when animations are on). */
+    musicPlaying: Boolean = false
 ) {
     val mood = mascotState?.mood?.toMascotMood() ?: MascotMood.NEUTRAL
+    if (musicPlaying && animationsEnabled) {
+        DancingMascot(modifier, size)
+    } else {
+        PosedMascot(mood, modifier, size, animationsEnabled)
+    }
+}
+
+@Composable
+private fun DancingMascot(modifier: Modifier, size: Int) {
+    var frame by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(DANCE_FRAME_MS)
+            frame = (frame + 1) % DANCE_FRAMES.size
+        }
+    }
+    Box(
+        modifier = modifier
+            .size(size.dp)
+            .semantics { contentDescription = "Mascot is dancing to the music" },
+        contentAlignment = Alignment.Center
+    ) {
+        // Stepped frames, no crossfade: blending two jump poses reads as a ghost, not motion.
+        MascotImage(DANCE_FRAMES[frame], size)
+    }
+}
+
+@Composable
+private fun PosedMascot(mood: MascotMood, modifier: Modifier, size: Int, animationsEnabled: Boolean) {
     val stages = mood.stages()
 
     // Only a multi-stage mood animates, and only when animations are on.
@@ -92,6 +126,14 @@ private fun MascotImage(@DrawableRes res: Int, size: Int) {
         modifier = Modifier.size(size.dp)
     )
 }
+
+private val DANCE_FRAMES = listOf(
+    R.drawable.quantum_boy_dance_1, R.drawable.quantum_boy_dance_2, R.drawable.quantum_boy_dance_3,
+    R.drawable.quantum_boy_dance_4, R.drawable.quantum_boy_dance_5, R.drawable.quantum_boy_dance_6,
+    R.drawable.quantum_boy_dance_7, R.drawable.quantum_boy_dance_8, R.drawable.quantum_boy_dance_9
+)
+
+private const val DANCE_FRAME_MS = 160L
 
 /** How long each stage of a multi-stage mood is held before advancing. */
 private const val STAGE_DURATION_MS = 2_600L

@@ -150,6 +150,14 @@ val RetroTypography = Typography(
         fontSize = 13.sp,
         lineHeight = 18.sp
     ),
+    // Buttons (TextButton, dialog actions) read labelLarge; left undefined they fell back to
+    // the system font and looked foreign on the page.
+    labelLarge = TextStyle(
+        fontFamily = CrimsonText,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
+        lineHeight = 20.sp
+    ),
     labelSmall = TextStyle(
         fontFamily = OldStandard,
         fontWeight = FontWeight.Normal,
@@ -243,11 +251,97 @@ val QuantumEffectTypography = Typography(
         fontSize = 11.sp,
         lineHeight = 16.sp
     ),
+    // Button text; without it TextButtons fell back to the system font.
+    labelLarge = TextStyle(
+        fontFamily = QuantumMono,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.sp,
+        letterSpacing = 1.sp
+    ),
     labelSmall = TextStyle(
         fontFamily = QuantumMono,
         fontWeight = FontWeight.Normal,
         fontSize = 10.sp,
         letterSpacing = 1.6.sp
+    )
+)
+
+/**
+ * Cosmic type.
+ *
+ * Old Standard for headings — the face of printed star atlases and ephemeris tables — with a
+ * monospaced numeric scale, because coordinates, degrees and Julian days are read as columns
+ * and must not shift width as their digits change.
+ */
+val CosmicTypography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = OldStandard,
+        fontWeight = FontWeight.Normal,
+        fontSize = 46.sp,
+        lineHeight = 52.sp,
+        letterSpacing = 1.sp
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = OldStandard,
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        letterSpacing = 2.sp
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = OldStandard,
+        fontWeight = FontWeight.Normal,
+        fontSize = 20.sp,
+        letterSpacing = 1.5.sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = OldStandard,
+        fontWeight = FontWeight.Bold,
+        fontSize = 15.sp,
+        letterSpacing = 2.sp
+    ),
+    titleSmall = TextStyle(
+        fontFamily = QuantumMono,
+        fontWeight = FontWeight.Bold,
+        fontSize = 11.sp,
+        letterSpacing = 2.5.sp
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = CrimsonText,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 24.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = CrimsonText,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    // Numerics: monospaced so degree and coordinate columns stay aligned.
+    bodySmall = TextStyle(
+        fontFamily = QuantumMono,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        letterSpacing = 0.5.sp
+    ),
+    // Button text; without it TextButtons fell back to the system font.
+    labelLarge = TextStyle(
+        fontFamily = CrimsonText,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = QuantumMono,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        letterSpacing = 1.5.sp
+    ),
+    labelSmall = TextStyle(
+        fontFamily = QuantumMono,
+        fontWeight = FontWeight.Normal,
+        fontSize = 10.sp,
+        letterSpacing = 1.sp
     )
 )
 
