@@ -108,14 +108,14 @@ class DashboardNavigationTest {
         Espresso.pressBack()
         composeRule.waitForIdle()
 
-        // The mode must survive the round trip, not reset to Minimalist.
+        // The mode must survive the round trip, not reset to the default.
         composeRule.onNodeWithContentDescription("${modeDot(modes.lastIndex)}, selected").assertIsDisplayed()
     }
 
     @Test
     fun dashboardContentScrolls() {
-        // Regression guard: Minimalist, Data-Dense and Retro shipped with no verticalScroll,
-        // so anything below the fold could not be reached at all.
+        // Regression guard: the early dashboards shipped with no verticalScroll, so anything
+        // below the fold could not be reached at all.
         // The mode indicator is now pinned outside the scroll area, so scroll to the
         // newspaper's last section instead; performScrollTo only succeeds inside a scroll container.
         composeRule.onNode(hasText("Latest Headlines")).performScrollTo().assertIsDisplayed()

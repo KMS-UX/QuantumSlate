@@ -44,57 +44,6 @@ val QuantumMono = FontFamily.Monospace
 // ==================== Mode typographies ====================
 
 /**
- * Mode A — Ultra-Minimalist (Bible §3).
- * Large type, light weights, generous line height. Deliberately few sizes.
- */
-val MinimalistTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Thin,
-        fontSize = 96.sp,
-        lineHeight = 100.sp,
-        letterSpacing = (-2).sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Light,
-        fontSize = 60.sp,
-        lineHeight = 66.sp,
-        letterSpacing = (-1).sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Light,
-        fontSize = 36.sp,
-        lineHeight = 44.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 18.sp,
-        letterSpacing = 0.4.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Light,
-        fontSize = 18.sp,
-        lineHeight = 28.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Light,
-        fontSize = 15.sp,
-        lineHeight = 24.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 11.sp,
-        letterSpacing = 1.2.sp
-    )
-)
-
-/**
  * Mode C — Retro 1950s Newspaper (Bible §3).
  * The bundled vintage faces are actually used here; previously every style fell back to
  * the generic serif, which is why the mode read as unstyled.
@@ -163,48 +112,6 @@ val RetroTypography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
         letterSpacing = 1.sp
-    )
-)
-
-/**
- * Mode B — Data-Dense (Bible §3).
- * Compact, tabular. Monospace for anything numeric so columns align.
- */
-val DataDenseTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Bold,
-        fontSize = 40.sp,
-        lineHeight = 44.sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        letterSpacing = 0.6.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 17.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 10.sp,
-        letterSpacing = 0.8.sp
     )
 )
 
@@ -345,5 +252,3 @@ val CosmicTypography = Typography(
     )
 )
 
-/** Default, used before a mode is resolved. */
-val Typography = MinimalistTypography

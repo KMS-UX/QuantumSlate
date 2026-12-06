@@ -370,13 +370,19 @@ class PreferencesManager @Inject constructor(
         private const val FALLBACK_PREFS_FILE = "quantumslate_credentials_fallback"
     }
 
+    /**
+     * The dashboard modes.
+     *
+     * MINIMALIST and DATA_DENSE were retired on 2026-08-27 and deleted on 2026-12-06 along
+     * with their dashboards, typographies and palettes - they were referenced by nothing and
+     * their presence made every count of "how many modes" wrong. A preference still holding
+     * one of those names resolves to [default], because the stored value is matched by name
+     * and falls back when no entry matches (see `enumOrDefault`); nothing calls `valueOf`.
+     *
+     * [isShipping] is kept: it is what [shipping] filters on, and a future mode may be built
+     * behind it before it is navigable.
+     */
     enum class UiMode(val displayName: String, val isShipping: Boolean) {
-        /** Retired 2026-08-27; kept so the unreferenced dashboards still compile. */
-        MINIMALIST("Minimalist", isShipping = false),
-
-        /** Retired 2026-08-27. */
-        DATA_DENSE("Data Dense", isShipping = false),
-
         QUANTUM_DAILY("Quantum Daily", isShipping = true),
         QUANTUM_EFFECT("QuantumEffect", isShipping = true),
 

@@ -40,9 +40,10 @@ import com.quantumslate.dashboard.ui.theme.QuantumSlateTheme
 /**
  * The modes the app ships.
  *
- * Narrowed from four to two on 2026-08-27: Minimalist and Data-Dense differed from these
- * only in styling, and every extra mode multiplied the places each widget and each fix had
- * to be wired. Their dashboards remain in the repo, unreferenced, for a possible spin-off.
+ * Narrowed from four to two on 2026-08-27: Minimalist and Data-Dense differed from the others
+ * only in styling, and every extra mode multiplied the places each widget and each fix had to
+ * be wired. Cosmic was added on 2026-08-31, so three ship. The retired dashboards were kept
+ * unreferenced for a possible spin-off and deleted on 2026-12-06; `git log` has them.
  */
 val DASHBOARD_MODES: List<PreferencesManager.UiMode> = PreferencesManager.UiMode.shipping
 

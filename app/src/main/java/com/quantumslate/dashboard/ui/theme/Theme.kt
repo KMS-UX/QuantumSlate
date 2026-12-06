@@ -13,24 +13,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.quantumslate.dashboard.data.local.PreferencesManager
 
-private val MinimalistLightColorScheme = lightColorScheme(
-    primary = MinimalistPrimary,
-    onPrimary = MinimalistOnPrimary,
-    background = MinimalistBackground,
-    surface = MinimalistSurface,
-    onBackground = MinimalistOnBackground,
-    onSurface = MinimalistOnBackground
-)
-
-private val MinimalistDarkColorScheme = darkColorScheme(
-    primary = DarkMinimalistPrimary,
-    onPrimary = DarkMinimalistOnPrimary,
-    background = DarkMinimalistBackground,
-    surface = DarkMinimalistSurface,
-    onBackground = DarkMinimalistOnBackground,
-    onSurface = DarkMinimalistOnBackground
-)
-
 private val RetroColorScheme = lightColorScheme(
     primary = RetroPrimary,
     onPrimary = Color.White,
@@ -65,18 +47,6 @@ private val QuantumEffectColorScheme = darkColorScheme(
     onError = QeFg1
 )
 
-private val DataDenseColorScheme = lightColorScheme(
-    primary = DataDensePrimary,
-    onPrimary = Color.White,
-    background = DataDenseBackground,
-    surface = DataDenseSurface,
-    onBackground = Color.Black,
-    onSurface = Color.Black,
-    secondary = DataDenseSecondary,
-    tertiary = DataDenseWarning,
-    error = DataDenseError
-)
-
 /**
  * The cosmic mode is dark by design and has no light variant: an observing dashboard that
  * flashed white would defeat its own purpose.
@@ -98,7 +68,7 @@ private val CosmicColorScheme = darkColorScheme(
 
 @Composable
 fun QuantumSlateTheme(
-    uiMode: PreferencesManager.UiMode = PreferencesManager.UiMode.MINIMALIST,
+    uiMode: PreferencesManager.UiMode = PreferencesManager.UiMode.default,
     darkMode: PreferencesManager.DarkMode = PreferencesManager.DarkMode.AUTO,
     content: @Composable () -> Unit
 ) {
@@ -110,19 +80,13 @@ fun QuantumSlateTheme(
     }
 
     val colorScheme = when (uiMode) {
-        PreferencesManager.UiMode.MINIMALIST -> {
-            if (useDarkTheme) MinimalistDarkColorScheme else MinimalistLightColorScheme
-        }
         PreferencesManager.UiMode.QUANTUM_DAILY -> RetroColorScheme
-        PreferencesManager.UiMode.DATA_DENSE -> DataDenseColorScheme
         PreferencesManager.UiMode.QUANTUM_EFFECT -> QuantumEffectColorScheme
         PreferencesManager.UiMode.COSMIC -> CosmicColorScheme
     }
 
     val typography = when (uiMode) {
-        PreferencesManager.UiMode.MINIMALIST -> MinimalistTypography
         PreferencesManager.UiMode.QUANTUM_DAILY -> RetroTypography
-        PreferencesManager.UiMode.DATA_DENSE -> DataDenseTypography
         PreferencesManager.UiMode.QUANTUM_EFFECT -> QuantumEffectTypography
         PreferencesManager.UiMode.COSMIC -> CosmicTypography
     }
@@ -136,7 +100,6 @@ fun QuantumSlateTheme(
             val lightStatusIcons = when (uiMode) {
                 PreferencesManager.UiMode.QUANTUM_EFFECT, PreferencesManager.UiMode.COSMIC -> false
                 PreferencesManager.UiMode.QUANTUM_DAILY -> true
-                else -> !useDarkTheme
             }
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = lightStatusIcons
         }
