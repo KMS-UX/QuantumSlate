@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -102,7 +103,11 @@ fun QeGalacticWire() {
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(4.dp))
-                        .clickable(enabled = reader != null) { reader?.openStories("Galactic Wire", stories, stories.first()) }
+                        .clickable(
+                            enabled = reader != null,
+                            onClickLabel = "Open the lead dispatch",
+                            role = Role.Button
+                        ) { reader?.openStories("Galactic Wire", stories, stories.first()) }
                 ) {
                     AsyncImage(
                         model = picture.file,
@@ -128,7 +133,11 @@ fun QeGalacticWire() {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = reader != null) { reader?.openStories("Galactic Wire", stories, story) }
+                        .clickable(
+                            enabled = reader != null,
+                            onClickLabel = "Open this dispatch",
+                            role = Role.Button
+                        ) { reader?.openStories("Galactic Wire", stories, story) }
                         .padding(vertical = 3.dp)
                 ) {
                     Text(e.stories[i].desk.uppercase(), style = MaterialTheme.typography.labelSmall, color = QeAtomGold)
@@ -153,7 +162,11 @@ fun QeGalacticWire() {
                         text = "READ ▸",
                         style = MaterialTheme.typography.labelSmall,
                         color = QeAtomGold,
-                        modifier = Modifier.clickable { reader.openStories("Galactic Wire", stories) }.padding(6.dp)
+                        modifier = Modifier
+                            .clickable(onClickLabel = "Open every dispatch", role = Role.Button) {
+                                reader.openStories("Galactic Wire", stories)
+                            }
+                            .padding(6.dp)
                     )
                 }
             }

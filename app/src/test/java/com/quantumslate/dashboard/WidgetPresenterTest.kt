@@ -11,6 +11,7 @@ import com.quantumslate.dashboard.ui.lens.ModeVocabulary
 import com.quantumslate.dashboard.ui.lens.SeeingQuality
 import com.quantumslate.dashboard.ui.lens.WidgetPresentation
 import com.quantumslate.dashboard.ui.lens.WidgetPresenter
+import com.quantumslate.dashboard.ui.lens.stateKey
 import org.junit.Test
 
 /**
@@ -335,5 +336,52 @@ class WidgetPresenterTest {
         assertThat(default.showJulianDay).isFalse()
         assertThat(cosmic.showObservingConditions).isTrue()
         assertThat(cosmic.showJulianDay).isTrue()
+    }
+
+    // ------------------------------------------------------------------- Motion, and not moving
+
+    /**
+     * The dashboard must not twitch when data arrives.
+     *
+     * WidgetFrame crossfades between states, keyed on [stateKey]. If that key varied with the
+     * data, every weather reading would fade the panel - which is the same mistake the
+     * precedence rules above exist to prevent, arriving by a different route. Content to
+     * content is therefore one key, and the five kinds are five keys.
+     */
+    @Test
+    fun `two readings of the same state share one animation key, so arriving data does not fade`() {
+        val clear = WidgetPresenter.weather(DashboardUiState(weather = weather(cloudCover = 5)), default)
+        val cloudy = WidgetPresenter.weather(DashboardUiState(weather = weather(cloudCover = 90)), default)
+
+        assertThat(clear).isInstanceOf(WidgetPresentation.Content::class.java)
+        assertThat(clear).isNotEqualTo(cloudy)                // the data really did change
+        assertThat(clear.stateKey).isEqualTo(cloudy.stateKey)  // and the animation does not care
+    }
+
+    /** A stale refresh is still content: it adds a note, it does not restart the panel. */
+    @Test
+    fun `going stale over good data does not change the animation key`() {
+        val fresh = WidgetPresenter.weather(DashboardUiState(weather = weather()), default)
+        val stale = WidgetPresenter.weather(
+            DashboardUiState(weather = weather(), weatherError = "offline"),
+            default
+        )
+
+        assertThat((stale as WidgetPresentation.Content).isStale).isTrue()
+        assertThat(stale.stateKey).isEqualTo(fresh.stateKey)
+    }
+
+    @Test
+    fun `every kind of state has its own animation key`() {
+        val keys = listOf<WidgetPresentation<*>>(
+            WidgetPresentation.Content(value = Unit, lastUpdated = null, isStale = false),
+            WidgetPresentation.Loading,
+            WidgetPresentation.Empty("nothing"),
+            WidgetPresentation.Failed("broken"),
+            WidgetPresentation.NeedsPermission("not allowed", "Grant")
+        ).map { it.stateKey }
+
+        assertThat(keys).containsNoDuplicates()
+        assertThat(keys).hasSize(5)
     }
 }

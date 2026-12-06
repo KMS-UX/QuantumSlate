@@ -80,7 +80,9 @@ fun PhotoFrame(
             val direction = if (uri.hashCode() % 2 == 0) 1f else -1f
             AsyncImage(
                 model = uri,
-                contentDescription = null,
+                // The photo is the widget's whole content, so null would announce nothing at
+                // all. There is no caption to read, so it says what it is.
+                contentDescription = "Photo from your library",
                 contentScale = ContentScale.Crop,
                 colorFilter = if (look == PhotoLook.NEWSPRINT) {
                     ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })

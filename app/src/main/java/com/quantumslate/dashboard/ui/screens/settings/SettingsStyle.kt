@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -143,9 +143,9 @@ fun SettingsCard(
         }
 
         CardFrame.NEWSPAPER_RULE -> Column(modifier = modifier.fillMaxWidth()) {
-            Divider(thickness = 3.dp, color = RetroOnBackground.copy(alpha = 0.8f))
+            HorizontalDivider(thickness = 3.dp, color = RetroOnBackground.copy(alpha = 0.8f))
             Spacer(Modifier.height(2.dp))
-            Divider(thickness = 1.dp, color = RetroOnBackground.copy(alpha = 0.5f))
+            HorizontalDivider(thickness = 1.dp, color = RetroOnBackground.copy(alpha = 0.5f))
             Spacer(Modifier.height(8.dp))
             Text(
                 text = shownTitle,

@@ -16,10 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.quantumslate.dashboard.R
 import com.quantumslate.dashboard.data.local.MascotStateEntity
 import com.quantumslate.dashboard.domain.model.MascotMood
@@ -62,10 +65,13 @@ fun MascotWidget(
 @Composable
 private fun DancingMascot(modifier: Modifier, size: Int) {
     var frame by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(DANCE_FRAME_MS)
-            frame = (frame + 1) % DANCE_FRAMES.size
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(DANCE_FRAME_MS)
+                frame = (frame + 1) % DANCE_FRAMES.size
+            }
         }
     }
     Box(
@@ -85,12 +91,15 @@ private fun PosedMascot(mood: MascotMood, modifier: Modifier, size: Int, animati
 
     // Only a multi-stage mood animates, and only when animations are on.
     var stage by remember(mood) { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
     if (animationsEnabled && stages.size > 1) {
-        LaunchedEffect(mood) {
-            // Stepped, not interpolated: hold each drawn stage, then advance.
-            while (true) {
-                delay(STAGE_DURATION_MS)
-                stage = (stage + 1) % stages.size
+        LaunchedEffect(lifecycleOwner, mood) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Stepped, not interpolated: hold each drawn stage, then advance.
+                while (true) {
+                    delay(STAGE_DURATION_MS)
+                    stage = (stage + 1) % stages.size
+                }
             }
         }
     }
@@ -121,6 +130,8 @@ private fun PosedMascot(mood: MascotMood, modifier: Modifier, size: Int, animati
 private fun MascotImage(@DrawableRes res: Int, size: Int) {
     Image(
         painter = painterResource(id = res),
+        // Deliberately null: both callers wrap this in a Box that sets contentDescription from
+        // the mood, so describing the image too would have TalkBack announce the mascot twice.
         contentDescription = null,
         contentScale = ContentScale.Fit,
         modifier = Modifier.size(size.dp)

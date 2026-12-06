@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -135,7 +136,7 @@ fun NewspaperEdition(uiState: DashboardUiState) {
             fontStyle = FontStyle.Italic,
             color = ink.copy(alpha = if (edition == null) 0.5f else 0.9f)
         )
-        Divider(thickness = 1.dp, color = ink.copy(alpha = 0.2f), modifier = Modifier.padding(top = 6.dp))
+        HorizontalDivider(thickness = 1.dp, color = ink.copy(alpha = 0.2f), modifier = Modifier.padding(top = 6.dp))
     }
 }
 
@@ -160,7 +161,9 @@ fun QeBriefing(uiState: DashboardUiState) {
                 text = "REFRESH ▸",
                 style = MaterialTheme.typography.labelSmall,
                 color = QeAtomGold,
-                modifier = Modifier.clickable { refresh() }.padding(6.dp)
+                modifier = Modifier
+                    .clickable(onClickLabel = "Rewrite the edition", role = Role.Button) { refresh() }
+                    .padding(6.dp)
             )
         }
     }

@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +29,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -166,7 +167,7 @@ private fun Masthead(onNavigateToSettings: () -> Unit) {
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Thin rule directly under the masthead, as on a period front page.
-                Divider(
+                HorizontalDivider(
                     thickness = 1.dp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                     modifier = Modifier.fillMaxWidth(0.72f)
@@ -246,9 +247,9 @@ private fun RunningHead(index: Int, title: String, onNavigateToSettings: () -> U
 @Composable
 private fun DoubleRule() {
     Column {
-        Divider(thickness = 3.dp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f))
+        HorizontalDivider(thickness = 3.dp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f))
         Spacer(modifier = Modifier.height(2.dp))
-        Divider(thickness = 1.dp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f))
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f))
     }
 }
 
@@ -361,7 +362,7 @@ private fun WeatherBox(
                         }
                     }
                     if (weather.hourly.isNotEmpty()) {
-                        Divider(thickness = 1.dp, color = ink.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 4.dp))
+                        HorizontalDivider(thickness = 1.dp, color = ink.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 4.dp))
                         Text("By the Hour", style = MaterialTheme.typography.labelLarge, color = ink)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             weather.hourly.everyThirdHour(6).forEach { h ->
@@ -374,7 +375,7 @@ private fun WeatherBox(
                         }
                     }
                     if (weather.daily.size > 1) {
-                        Divider(thickness = 1.dp, color = ink.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 4.dp))
+                        HorizontalDivider(thickness = 1.dp, color = ink.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 4.dp))
                         Text("The Week Ahead", style = MaterialTheme.typography.labelLarge, color = ink)
                         weather.daily.take(5).forEachIndexed { i, d ->
                             Row(modifier = Modifier.fillMaxWidth()) {
@@ -492,7 +493,7 @@ private fun SocialCalendar(
 
 @Composable
 private fun TimelineDay(label: String, entries: List<TimelineEntry>, ink: androidx.compose.ui.graphics.Color) {
-    Divider(thickness = 1.dp, color = ink.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 4.dp))
+    HorizontalDivider(thickness = 1.dp, color = ink.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 4.dp))
     Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
     if (entries.isEmpty()) {
         Text("Nothing scheduled.", style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.5f))
@@ -584,7 +585,7 @@ private fun Headlines(
     onOpenSettings: () -> Unit
 ) {
     Column {
-        Divider(thickness = 1.dp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f))
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f))
         Spacer(modifier = Modifier.height(8.dp))
         // The page decides how many headlines it has room for, so the limit overrides the
         // mode's default rather than the widget re-truncating a list the presenter already cut.
@@ -633,7 +634,11 @@ private fun Headlines(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = reader != null) {
+                            .clickable(
+                            enabled = reader != null,
+                            onClickLabel = "Read this article",
+                            role = Role.Button
+                        ) {
                                 uiState.newsArticles.firstOrNull { it.guid == headline.guid }
                                     ?.let { reader?.openArticle(it) }
                             }
@@ -669,7 +674,7 @@ private fun Headlines(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .clickable { reader.openList() }
+                            .clickable(onClickLabel = "Open every headline", role = Role.Button) { reader.openList() }
                             .padding(vertical = 8.dp)
                     )
                 }
@@ -693,7 +698,7 @@ private fun WirelessColumn(vocabulary: ModeVocabulary, onNavigateToSettings: () 
     val presentation = WidgetPresenter.nowPlaying(uiState, vocabulary)
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Divider(
+        HorizontalDivider(
             thickness = 1.dp,
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
         )
@@ -714,7 +719,7 @@ private fun WirelessColumn(vocabulary: ModeVocabulary, onNavigateToSettings: () 
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable {
+                            .clickable(onClickLabel = "Open the app that is playing", role = Role.Button) {
                                 dashboardViewModel.nowPlayingSourceIntent()?.let {
                                     runCatching { context.startActivity(it) }
                                 }
@@ -759,7 +764,11 @@ private fun WirelessColumn(vocabulary: ModeVocabulary, onNavigateToSettings: () 
                 text = "To print what is on the wireless, grant notification access in Settings.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                modifier = Modifier.clickable(onClick = onNavigateToSettings)
+                modifier = Modifier.clickable(
+                    onClickLabel = "Open settings",
+                    role = Role.Button,
+                    onClick = onNavigateToSettings
+                )
             )
             // On its own page now, the column says the set is quiet rather than vanishing.
             is WidgetPresentation.Empty -> Text(

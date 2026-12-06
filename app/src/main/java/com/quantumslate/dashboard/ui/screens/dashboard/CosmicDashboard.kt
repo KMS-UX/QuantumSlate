@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -409,7 +410,11 @@ private fun Dispatches(uiState: DashboardUiState, vocabulary: ModeVocabulary, on
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = reader != null) {
+                        .clickable(
+                        enabled = reader != null,
+                        onClickLabel = "Read this article",
+                        role = Role.Button
+                    ) {
                             uiState.newsArticles.firstOrNull { it.guid == headline.guid }
                                 ?.let { reader?.openArticle(it) }
                         }
@@ -454,7 +459,7 @@ private fun CosmicAudio(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable {
+                        .clickable(onClickLabel = "Open the app that is playing", role = Role.Button) {
                             dashboardViewModel.nowPlayingSourceIntent()?.let {
                                 runCatching { context.startActivity(it) }
                             }
@@ -492,7 +497,7 @@ private fun CosmicAudio(
             if (!track.isLive) {
                 val position = rememberPlaybackPosition(track.track)
                 LinearProgressIndicator(
-                    progress = (position.toFloat() / track.durationMs).coerceIn(0f, 1f),
+                    progress = { (position.toFloat() / track.durationMs).coerceIn(0f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp)

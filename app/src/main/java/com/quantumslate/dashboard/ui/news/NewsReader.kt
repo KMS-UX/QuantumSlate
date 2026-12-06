@@ -39,7 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -234,7 +235,7 @@ private fun ReaderTopBar(
                 Icon(Icons.Default.Close, "Close reader", tint = style.accent)
             }
         }
-        Divider(
+        HorizontalDivider(
             thickness = if (mode == UiMode.QUANTUM_DAILY) 2.dp else 1.dp,
             color = if (mode == UiMode.QUANTUM_DAILY) MaterialTheme.colorScheme.onBackground else style.accent.copy(alpha = 0.5f)
         )
@@ -269,7 +270,7 @@ private fun HeadlineList(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onOpen(article) }
+                        .clickable(onClickLabel = "Read this article", role = Role.Button) { onOpen(article) }
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.Top
                 ) {
@@ -305,7 +306,7 @@ private fun HeadlineList(
                     }
                 }
                 if (index < articles.lastIndex) {
-                    Divider(
+                    HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 20.dp),
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)
                     )
@@ -374,7 +375,7 @@ private fun ArticleView(
                     Text("Read full article", color = style.accent)
                 }
             }
-            Divider(color = colors.onBackground.copy(alpha = 0.15f))
+            HorizontalDivider(color = colors.onBackground.copy(alpha = 0.15f))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 if (previous != null) {
                     TextButton(onClick = { onOpen(previous) }, modifier = Modifier.weight(1f)) {

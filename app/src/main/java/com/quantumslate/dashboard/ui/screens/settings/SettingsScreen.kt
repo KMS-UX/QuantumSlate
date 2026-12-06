@@ -55,6 +55,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -420,7 +421,7 @@ private fun SourcesSummary(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clickable { onOpen(status.source) }
+                    .clickable(role = Role.Button) { onOpen(status.source) }
                     .semantics { contentDescription = "$title: ${status.summary}. Opens its settings." },
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1121,7 +1122,13 @@ private fun ValueRow(label: String, value: String, onClick: (() -> Unit)?) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -1145,7 +1152,7 @@ private fun ChoiceRow(selected: Boolean, title: String, subtitle: String?, onCli
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = onClick)
@@ -1162,7 +1169,7 @@ private fun SwitchRow(label: String, subtitle: String?, checked: Boolean, onChan
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable { onChange(!checked) },
+            .clickable(role = Role.Switch) { onChange(!checked) },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {

@@ -163,3 +163,25 @@ data class NowPlayingView(
     val canSkipPrevious: Boolean,
     val track: com.quantumslate.dashboard.data.media.NowPlaying
 )
+
+/**
+ * Which *kind* of state this is, ignoring the data inside it.
+ *
+ * [WidgetFrame] animates between states and must not animate between two readings of the same
+ * state. Keying the transition on the presentation itself would crossfade the weather panel
+ * every time the temperature arrived, which is precisely the blink that the precedence rules in
+ * [WidgetPresenter] exist to prevent - a dashboard on display for hours must not twitch on each
+ * sync. So two different [WidgetPresentation.Content] values share a key, and the five kinds
+ * have five distinct ones. Both halves of that are pinned by a test.
+ *
+ * The `when` is exhaustive over the sealed interface, so a sixth state cannot be added without
+ * deciding what it is called here.
+ */
+val WidgetPresentation<*>.stateKey: String
+    get() = when (this) {
+        is WidgetPresentation.Content -> "content"
+        is WidgetPresentation.Loading -> "loading"
+        is WidgetPresentation.Empty -> "empty"
+        is WidgetPresentation.Failed -> "failed"
+        is WidgetPresentation.NeedsPermission -> "permission"
+    }

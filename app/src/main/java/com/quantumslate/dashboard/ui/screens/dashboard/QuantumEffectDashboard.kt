@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -496,7 +497,11 @@ private fun QeComms(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = reader != null) {
+                            .clickable(
+                            enabled = reader != null,
+                            onClickLabel = "Read this article",
+                            role = Role.Button
+                        ) {
                                 uiState.newsArticles.firstOrNull { it.guid == headline.guid }
                                     ?.let { reader?.openArticle(it) }
                             }
@@ -509,7 +514,7 @@ private fun QeComms(
                         style = MaterialTheme.typography.labelSmall,
                         color = QeTeal,
                         modifier = Modifier
-                            .clickable { reader.openList() }
+                            .clickable(onClickLabel = "Open every headline", role = Role.Button) { reader.openList() }
                             .padding(vertical = 8.dp)
                     )
                 }
@@ -538,7 +543,7 @@ private fun QeAudio(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable {
+                            .clickable(onClickLabel = "Open the app that is playing", role = Role.Button) {
                                 // Opens the playing app, to change station or playlist.
                                 vm.nowPlayingSourceIntent()?.let {
                                     runCatching { context.startActivity(it) }

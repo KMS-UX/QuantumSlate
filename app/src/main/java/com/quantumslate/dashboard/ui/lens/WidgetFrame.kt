@@ -1,5 +1,11 @@
 package com.quantumslate.dashboard.ui.lens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,10 +72,26 @@ fun <T> WidgetFrame(
             }
         }
 
-        when (presentation) {
+        // Fade between KINDS of state, never between two readings of the same kind: contentKey
+        // collapses every Content to one key, so arriving data updates the panel in place and
+        // only a real change - content to failed, loading to content - crossfades. SizeTransform
+        // does not clip, because a panel that grows while fading looks like a glitch on a wall
+        // display. A fade and nothing else: no slide, no scale, nothing that moves across the
+        // screen for someone who would rather it did not.
+        AnimatedContent(
+            targetState = presentation,
+            contentKey = { it.stateKey },
+            transitionSpec = {
+                fadeIn(animationSpec = tween(durationMillis = 220)) togetherWith
+                    fadeOut(animationSpec = tween(durationMillis = 140)) using
+                    SizeTransform(clip = false)
+            },
+            label = "widget-state"
+        ) { shown ->
+        when (shown) {
             is WidgetPresentation.Content -> {
-                content(presentation.value)
-                if (presentation.isStale) {
+                content(shown.value)
+                if (shown.isStale) {
                     // A failed refresh over good cached data is a staleness note, not an
                     // error screen — the data on show is still the last real reading.
                     Text(
@@ -87,25 +109,26 @@ fun <T> WidgetFrame(
             )
 
             is WidgetPresentation.Empty -> EmptyStateWidget(
-                message = presentation.message,
+                message = shown.message,
                 modifier = Modifier.padding(top = 8.dp),
-                actionLabel = presentation.actionLabel,
+                actionLabel = shown.actionLabel,
                 onAction = onAction
             )
 
             is WidgetPresentation.Failed -> ErrorStateWidget(
-                errorMessage = presentation.message,
+                errorMessage = shown.message,
                 onRetry = onRetry ?: {},
                 modifier = Modifier.padding(top = 8.dp),
                 title = "$title unavailable"
             )
 
             is WidgetPresentation.NeedsPermission -> EmptyStateWidget(
-                message = presentation.message,
+                message = shown.message,
                 modifier = Modifier.padding(top = 8.dp),
-                actionLabel = presentation.actionLabel,
+                actionLabel = shown.actionLabel,
                 onAction = onAction
             )
+        }
         }
     }
 }

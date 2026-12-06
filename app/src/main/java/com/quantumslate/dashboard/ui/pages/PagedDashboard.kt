@@ -41,6 +41,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -168,7 +169,7 @@ fun PagedDashboard(
                     modifier = Modifier
                         .width(24.dp)
                         .height(40.dp)
-                        .clickable { go(index) }
+                        .clickable(role = Role.Tab) { go(index) }
                         .semantics {
                             contentDescription = "Page ${index + 1} of ${pages.size}: ${p.title}" +
                                 if (selected) ", selected" else ""
